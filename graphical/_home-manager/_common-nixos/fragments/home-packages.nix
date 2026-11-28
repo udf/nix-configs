@@ -13,7 +13,6 @@
     aegisub
 
     # chat
-    vesktop
     telegram-desktop
     signal-desktop
 
