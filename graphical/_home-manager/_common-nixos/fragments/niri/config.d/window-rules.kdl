@@ -21,6 +21,11 @@ window-rule {
 }
 
 window-rule {
+  match app-id=r#"org.freedesktop.impl.portal.desktop.kde$"#
+  open-floating true
+}
+
+window-rule {
   match app-id=r#"^org.telegram.desktop$"#
   on-xdg-activate "focus"
 }
