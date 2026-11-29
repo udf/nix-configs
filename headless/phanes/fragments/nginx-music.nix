@@ -9,6 +9,8 @@ let
   util = (import ../../_common/helpers/nginx-util.nix) { inherit lib pkgs; };
 in
 {
+  services.nginx.additionalModules = [ pkgs.nginxModules.dav ];
+
   services.nginx.virtualHosts = {
     "music.${serverHost}" = util.addErrorPageOpts {
       useACMEHost = serverHost;
