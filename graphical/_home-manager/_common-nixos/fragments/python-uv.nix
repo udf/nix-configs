@@ -1,6 +1,5 @@
 { pkgs, lib, ... }:
 let
-  defaultVersion = "3.14";
   uvPkg = pkgs.symlinkJoin {
     name = "uv-wrapped";
     paths = [ pkgs.uv ];
@@ -14,9 +13,9 @@ let
   pythonPkg = (
     pkgs.python3.withPackages (
       ps: with ps; [
-        # TODO: add more packages
         numpy
         matplotlib
+        ffmpeg-python
       ]
     )
   );
@@ -36,10 +35,6 @@ in
     package = uvPkg;
     python = {
       prune = true;
-      default = [ defaultVersion ];
-      versions = [
-        defaultVersion
-      ];
     };
     # Note: upgrade with uv tool upgrade --reinstall --all
     tool = {
@@ -50,6 +45,7 @@ in
       ];
     };
     settings = {
+      python-preference = "only-managed";
     };
   };
 }
