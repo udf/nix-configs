@@ -11,6 +11,6 @@
 
     bintools
 
-    nvtopPackages.full
+    nvtop
   ];
 }

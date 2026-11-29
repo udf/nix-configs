@@ -1,5 +1,5 @@
 diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
-index fc7b4b57..9f52a71e 100644
+index a172ec53..ad0ecde6 100644
 --- a/niri-config/src/binds.rs
 +++ b/niri-config/src/binds.rs
 @@ -250,6 +250,10 @@ pub enum Action {
@@ -13,68 +13,65 @@ index fc7b4b57..9f52a71e 100644
      DoScreenTransition(#[knuffel(property(name = "delay-ms"))] Option<u16>),
      #[knuffel(skip)]
      ConfirmScreenshot {
-@@ -588,6 +592,9 @@ impl From<niri_ipc::Action> for Action {
-             niri_ipc::Action::PowerOnMonitors {} => Self::PowerOnMonitors,
-             niri_ipc::Action::Spawn { command } => Self::Spawn(command),
-             niri_ipc::Action::SpawnSh { command } => Self::SpawnSh(command),
-+            niri_ipc::Action::WriteToSocket { address, message } => {
-+                Self::WriteToSocket(address, message)
-+            }
-             niri_ipc::Action::DoScreenTransition { delay_ms } => Self::DoScreenTransition(delay_ms),
-             niri_ipc::Action::Screenshot { show_pointer, path } => {
-                 Self::Screenshot(show_pointer, path)
-diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index 3302e449..15a4d01e 100644
---- a/niri-ipc/src/lib.rs
-+++ b/niri-ipc/src/lib.rs
-@@ -1195,6 +1195,13 @@ pub enum Action {
-         #[cfg_attr(feature = "clap", arg(long))]
-         path: Option<String>,
-     },
-+    /// Write a message to a Unix socket
-+    WriteToSocket {
-+        /// Unix socket path.
-+        address: String,
-+        /// Message to write.
-+        message: String,
-+    },
- }
+@@ -1268,7 +1272,7 @@ where
  
- /// Change in window or column size.
+         if let Some(node) = allow_when_locked_node {
+             for action in press_action.iter().chain(release_action.iter()) {
+-                if !matches!(action, Action::Spawn(_) | Action::SpawnSh(_)) {
++                if !matches!(action, Action::Spawn(_) | Action::SpawnSh(_) | Action::WriteToSocket(_, _)) {
+                     ctx.emit_error(DecodeError::unexpected(
+                         node,
+                         "property",
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index e075a9e8..116cc08c 100644
+index 34ed8a09..9ca6c658 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -3,6 +3,10 @@ use std::collections::hash_map::Entry;
+@@ -1,6 +1,8 @@
+ use std::any::Any;
+ use std::collections::hash_map::Entry;
  use std::collections::{HashMap, HashSet};
++use std::io::Write as _;
++use std::os::unix::net::UnixStream;
  use std::time::Duration;
  
-+use async_io::Async;
-+use std::os::unix::net::UnixStream;
-+use futures_util::AsyncWriteExt as _;
-+
  use calloop::timer::{TimeoutAction, Timer};
- use calloop::RegistrationToken;
- use input::event::gesture::GestureEventCoordinates as _;
-@@ -996,6 +1000,21 @@ impl State {
+@@ -996,6 +998,16 @@ impl State {
                  let (token, _) = self.niri.activation_state.create_external_token(None);
                  spawn_sh(command, Some(token.clone()));
              }
 +            Action::WriteToSocket(address, message) => {
-+                let future = async move {
-+                    match Async::<UnixStream>::connect(&address).await {
-+                        Ok(mut stream) => {
-+                            if let Err(err) = stream.write_all(message.as_bytes()).await {
-+                                warn!("error writing to Unix socket {address:?}: {err:?}");
-+                            }
++                match UnixStream::connect(&address) {
++                    Ok(mut stream) => {
++                        if let Err(err) = stream.write_all(message.as_bytes()) {
++                            warn!("error writing to Unix socket {address:?}: {err:?}");
 +                        }
-+                        Err(err) => warn!("error connecting to Unix socket {address:?}: {err:?}"),
 +                    }
-+                };
-+                if let Err(err) = self.niri.scheduler.schedule(future) {
-+                    warn!("error scheduling Unix socket write: {err:?}");
++                    Err(err) => warn!("error connecting to Unix socket {address:?}: {err:?}"),
 +                }
 +            }
              Action::DoScreenTransition(delay_ms) => {
                  self.backend.with_primary_renderer(|renderer| {
                      self.niri.do_screen_transition(renderer, delay_ms);
+@@ -5548,6 +5560,7 @@ fn allowed_during_screenshot(action: &Action) -> bool {
+             // Intended for binds such as volume up/down, lock the screen, etc.
+             | Action::Spawn(_)
+             | Action::SpawnSh(_)
++            | Action::WriteToSocket(_, _)
+             // The screenshot UI can handle these.
+             | Action::MoveColumnLeft(_)
+             | Action::MoveColumnLeftOrToMonitorLeft
+diff --git a/src/ui/hotkey_overlay.rs b/src/ui/hotkey_overlay.rs
+index 03a0d4a2..49b87762 100644
+--- a/src/ui/hotkey_overlay.rs
++++ b/src/ui/hotkey_overlay.rs
+@@ -529,6 +529,10 @@ fn action_name(action: &Action) -> String {
+             // Fairly crude but should get the job done in most cases.
+             command.split_ascii_whitespace().next().unwrap_or("")
+         ),
++        Action::WriteToSocket(address, message) => format!(
++            "Write <span face='monospace' bgcolor='#000000'>{}</span> to {}",
++            message, address
++        ),
+         _ => String::from("FIXME: Unknown"),
+     }
+ }
