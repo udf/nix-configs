@@ -56,7 +56,19 @@ function do_prompt() {
   two_line=$(( ${#$(print -P '%~')} + 50 >= $COLUMNS ))
   echo -n '%B%F{magenta}'
   (( $two_line )) && echo -n '┌'
-  echo -n '[%b%F{red}%(?..%? )%B%(1000#.%F{green}.%F{red}%n@)%m %b%F{magenta}%~%B]'
+ 
+  if [[ -n "$IN_NIX_SHELL" ]]; then
+    local nix_color="cyan"
+    local nix_icon="◇"
+    if [[ "$IN_NIX_SHELL" == "pure" ]]; then
+      nix_color="green"
+      nix_icon="◆"
+    fi
+    local nix_text="nix${nix_icon}${NIX_SHELL_LEVEL/#%1/}"
+    echo -n "%B%F{$nix_color}[%b${nix_text}%B]"
+  fi
+
+  echo -n '%B%F{magenta}[%b%F{red}%(?..%? )%B%(1000#.%F{green}.%F{red}%n@)%m %b%F{magenta}%~%B]'
   (( $two_line )) && echo -n "\n└"
   echo -n '%# %f%b'
 }
