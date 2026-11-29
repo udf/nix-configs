@@ -5,6 +5,7 @@
     # tools
     gcc
     hyperfine
+    demucs-rs
 
     # graphical editors
     gimp
