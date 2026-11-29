@@ -45,7 +45,7 @@ in
     tool = {
       prune = true;
       packages = [
-        # TODO: add more tools
+        "gallery-dl @ https://codeberg.org/mikf/gallery-dl/archive/master.tar.gz"
         "yt-dlp[default] @ https://github.com/yt-dlp/yt-dlp/archive/master.tar.gz"
       ];
     };
