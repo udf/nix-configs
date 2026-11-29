@@ -38,6 +38,8 @@ let
   });
 in
 {
+  imports = [ ./postgresql.nix ];
+
   services.vikunja = {
     enable = true;
     package = patchedPkg;
@@ -71,7 +73,6 @@ in
   };
 
   services.postgresql = {
-    enable = true;
     ensureDatabases = [ pgDatabase ];
     ensureUsers = [
       {

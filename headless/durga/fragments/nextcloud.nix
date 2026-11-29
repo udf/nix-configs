@@ -10,6 +10,8 @@ let
   imaginaryKey = "weniswars";
 in
 {
+  imports = [ ./postgresql.nix ];
+
   services.nextcloud = {
     enable = true;
     database.createLocally = true;
