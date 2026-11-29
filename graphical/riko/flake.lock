@@ -186,10 +186,11 @@
         ]
       },
       "locked": {
-        "dirtyRev": "516f5a6d0ccd5f3d805b461a0a917c9fe802dc3b-dirty",
-        "dirtyShortRev": "516f5a6-dirty",
-        "lastModified": 1795813855,
-        "narHash": "sha256-jUv6xczInD3H7ZsF+lWUw37ALLkJEEecVNEA0800rzs=",
+        "lastModified": 1795914788,
+        "narHash": "sha256-SaghMY8iC7cNvGzM7d0RKFLuEuI9fyLdx8EXzxprQkY=",
+        "ref": "refs/heads/master",
+        "rev": "f3c2bbe3c18f3ec636ef7f2324748654c54f2ee5",
+        "revCount": 31,
         "type": "git",
         "url": "file:///home/sam/proj/p/snirid"
       },
