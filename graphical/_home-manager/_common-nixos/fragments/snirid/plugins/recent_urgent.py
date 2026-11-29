@@ -4,7 +4,7 @@ import logging
 import signal
 import os
 
-from snirid import SniridEvent, snirid
+from snirid import NiriEvent, snirid
 
 logger = logging.getLogger(snirid.plugin_namespace)
 urgency_queue: dict[int, bool] = {}
@@ -61,7 +61,7 @@ async def focus_urgent():
 
 
 @snirid.on('WindowUrgencyChanged')
-async def on_urgency_change(event: SniridEvent):
+async def on_urgency_change(event: NiriEvent):
   match event.data:
     case {'id': window_id, 'urgent': urgent}:
       urgency_queue.pop(window_id, None)
