@@ -3,7 +3,7 @@
 
   inputs = {
     # MARK: pinned version
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05-small";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11-small";
     arion = {
       url = "github:hercules-ci/arion";
       inputs.nixpkgs.follows = "nixpkgs";

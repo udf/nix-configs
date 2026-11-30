@@ -12,6 +12,8 @@ in
 {
   custom.ipset-block.exceptPorts = [ 443 ];
 
+  services.nginx.additionalModules = [ pkgs.nginxModules.dav ];
+
   services.nginxProxy = {
     enable = true;
     serverHost = serverHost;

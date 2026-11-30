@@ -1,7 +1,7 @@
 { lib, pkgs, ... }:
 let
   # MARK: pinned version
-  version = 18;
+  version = 19;
   nextVersion = version + 1;
 in
 {

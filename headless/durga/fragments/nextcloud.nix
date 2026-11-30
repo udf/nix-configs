@@ -21,8 +21,6 @@ in
     hostName = hostName;
     config = {
       dbtype = "pgsql";
-      adminuser = "admin";
-      adminpassFile = "/var/lib/secrets/nextcloud-admin-pass";
     };
     settings = {
       overwriteprotocol = "https";
