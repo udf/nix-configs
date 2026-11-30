@@ -9,14 +9,15 @@
     users = {
       sam = {
         enable = true;
-        extraPythonPackages = [
-          "pillow"
-          "ffmpeg-python"
-          "numpy"
-          "aiohttp"
-          "mutagen"
-          "hachoir"
-        ];
+        extraPythonPackages =
+          ps: with ps; [
+            pillow
+            ffmpeg-python
+            numpy
+            aiohttp
+            mutagen
+            hachoir
+          ];
         python = pkgs.python3;
       };
     };

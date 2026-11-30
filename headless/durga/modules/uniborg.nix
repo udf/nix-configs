@@ -7,7 +7,6 @@
 
 let
   inherit (lib)
-    const
     mapAttrs'
     mkEnableOption
     mkIf
@@ -17,77 +16,7 @@ let
 
   cfg = config.services.uniborg;
 
-  attrPackageType =
-    let
-      inherit (types)
-        attrs
-        coercedTo
-        either
-        nullOr
-        package
-        path
-        submodule
-        str
-        unspecified
-        ;
-      pkgType = either package (either path str);
-      coercePkg = pkg: { inherit pkg; };
-    in
-    coercedTo pkgType coercePkg (submodule {
-      options = {
-        pkg = mkOption {
-          description = "Package to use.";
-          type = pkgType;
-        };
-        override = mkOption {
-          description = "Overrides to apply.";
-          default = null;
-          type = nullOr attrs;
-        };
-        overrideAttrs = mkOption {
-          description = "Attribute overrides to apply.";
-          default = null;
-          type = nullOr unspecified;
-        };
-      };
-    });
-  callAttrPackage =
-    pkgs:
-    {
-      pkg,
-      override,
-      overrideAttrs,
-      ...
-    }:
-    let
-      isPackage = types.package.check pkg;
-      isPath = !isPackage && types.path.check pkg;
-      isStr = !isPath && types.str.check pkg;
-      isOverridden = isPackage || isStr;
-      override' = if override == null then { } else override;
-      pkg' =
-        if isPackage then
-          pkg
-        else if isPath then
-          pkgs.callPackage pkg override'
-        else if isStr then
-          pkgs.${pkg}
-        else
-          throw "unreachable";
-      pkg'' = if isOverridden then pkg'.override override' else pkg';
-    in
-    if overrideAttrs == null then pkg'' else pkg''.overrideAttrs overrideAttrs;
-
   userOptions =
-    let
-      inherit (types)
-        either
-        listOf
-        nullOr
-        package
-        str
-        ;
-    in
     { name, config, ... }:
     {
       options = {
@@ -97,30 +26,32 @@ let
           description = ''
             Additional packages to make available to this borg.
           '';
-          type = listOf package;
+          type = types.listOf types.package;
         };
         extraPythonPackages = mkOption {
-          default = [ ];
+          default = _: [ ];
+          defaultText = "_: [ ]";
           description = ''
             Additional Python packages to make available to this borg.
           '';
-          type = listOf attrPackageType;
+          type = types.functionTo (types.listOf types.package);
         };
         name = mkOption {
           default = name;
           description = "Name of this borg.";
-          type = str;
+          type = types.str;
         };
         python = mkOption {
           default = pkgs.python3;
-          defaultText = "pkgs.python311";
+          defaultText = "pkgs.python3";
           description = "Python package to use.";
-          type = package;
+          type = types.package;
         };
         telethon = mkOption {
-          default = ../packages/telethon.nix;
+          default = ps: ps.telethon;
+          defaultText = "ps: ps.telethon";
           description = "Telethon package to use.";
-          type = attrPackageType;
+          type = types.functionTo types.package;
         };
         user = mkOption {
           default = config.name;
@@ -128,14 +59,14 @@ let
             User account under which this borg runs. Defaults to this borg's
             name.
           '';
-          type = str;
+          type = types.str;
         };
         subdir = mkOption {
           default = "uniborg";
           description = ''
             Subdirectory (of user's home) in which this borg runs. Defaults to "uniborg"
           '';
-          type = str;
+          type = types.str;
         };
       };
     };
@@ -155,14 +86,11 @@ let
     let
       python-pkg = python.withPackages (
         ps:
-        let
-          callPackage = callAttrPackage ps;
-        in
         [
-          (callPackage telethon)
-          (ps.jsonpickle)
+          (telethon ps)
+          ps.jsonpickle
         ]
-        ++ (map callPackage extraPythonPackages)
+        ++ (extraPythonPackages ps)
       );
     in
     {

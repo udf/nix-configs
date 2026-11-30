@@ -106,7 +106,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-k5TcRkJFyX9OWZlKiAxSdUVNYGxjBjj/ccsRakda+Sg=",
+        "narHash": "sha256-a1qjb79x1SP5jxTIHKMS7L74uot5N6HxOX8F9b8vvJE=",
         "path": "./headless/durga",
         "type": "path"
       },
