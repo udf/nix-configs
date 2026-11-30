@@ -1,7 +1,20 @@
 { lib, pkgs, ... }:
-with lib;
 let
   dirColorsConf = import ./dircolors.nix { inherit lib pkgs; };
+  zshCommandTimePkg = pkgs.zsh-command-time.overrideAttrs (
+    old:
+    assert old.version == "2020-11-15";
+    {
+      # MARK: pinned version
+      version = "2026-02-23";
+      src = pkgs.fetchFromGitHub {
+        owner = "popstas";
+        repo = "zsh-command-time";
+        rev = "f163ac1d41f8645d1d055393e52692e2ee185e5f";
+        hash = "sha256-6Dy5uCzLgBJZIepFvylPhsaK4URinAwbJW7XmSBGj7M=";
+      };
+    }
+  );
 in
 ''
   ${builtins.readFile ./zshrc}
@@ -23,6 +36,13 @@ in
   bindkey '^[^?' backward-kill-shell-word
   bindkey '^H'   backward-kill-subword
   bindkey '^W'   backward-kill-subword
+
+  # zsh-command-time
+  source ${zshCommandTimePkg}/share/zsh/plugins/command-time/command-time.plugin.zsh
+  typeset -F SECONDS
+  ZSH_COMMAND_TIME_COLOR="white"
+  ZSH_COMMAND_TIME_MIN_SECONDS=3
+  ZSH_COMMAND_TIME_ECHO=1
 
   # fzf + custom commands
   export FZF_DEFAULT_OPTS="--color=dark"
