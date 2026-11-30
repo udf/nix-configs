@@ -1,19 +1,12 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 let
-  # MARK: pinned version
-  python-pkg = pkgs.python311.withPackages (
-    ps: with ps; [
-      (callPackage ../../_common/packages/telethon.nix { })
-      (callPackage ../packages/bprint.nix { })
-    ]
-  );
+  system = pkgs.stdenv.hostPlatform.system;
 in
 {
   systemd.services.stringifybot = {
     description = "Stringify Telegram Bot";
     after = [ "network.target" ];
     wantedBy = [ "multi-user.target" ];
-    path = [ python-pkg ];
 
     serviceConfig = {
       User = "stringifybot";
@@ -21,7 +14,8 @@ in
       Restart = "always";
       RestartSec = 5;
       WorkingDirectory = "/home/stringifybot/stringifybot";
-      ExecStart = "${python-pkg}/bin/python bot.py";
+      ExecStart = "${inputs.stringifybot.apps.${system}.default.program}";
+      EnvironmentFile = "/home/stringifybot/stringifybot.env";
     };
   };
 

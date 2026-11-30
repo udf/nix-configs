@@ -8,6 +8,8 @@
       url = "github:hercules-ci/arion";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    stringifybot.url = "github:udf/stringifybot";
   };
 
   outputs = inputs: {
