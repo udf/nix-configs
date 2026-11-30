@@ -22,6 +22,7 @@ in
   zstyle ':edit:*' word-chars '~*?'
   bindkey '^[^?' backward-kill-shell-word
   bindkey '^H'   backward-kill-subword
+  bindkey '^W'   backward-kill-subword
 
   # fzf + custom commands
   export FZF_DEFAULT_OPTS="--color=dark"
