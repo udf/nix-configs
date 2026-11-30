@@ -34,6 +34,7 @@ in
     enable = true;
     package = uvPkg;
     python = {
+      versions = [ "3.15" ];
       prune = true;
     };
     # Note: upgrade with uv tool upgrade --reinstall --all
