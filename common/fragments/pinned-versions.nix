@@ -11,7 +11,7 @@
       nextcloud-aio-imaginary = "nextcloud/aio-imaginary:20260527_140826";
       suwayomi-tachidesk = "ghcr.io/suwayomi/tachidesk:v2.3.2359";
       szuru-postgres = "postgres:16-alpine";
-      frigate = "ghcr.io/blakeblackshear/frigate:0.17.2";
+      frigate = "ghcr.io/blakeblackshear/frigate:0.18.3";
     };
     programs = {
       nicotine-plus = "3.3.11";
