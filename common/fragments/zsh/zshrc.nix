@@ -1,6 +1,7 @@
 { lib, pkgs, ... }:
 let
   dirColorsConf = import ./dircolors.nix { inherit lib pkgs; };
+  rightPromptConf = import ./right-prompt.nix { inherit lib pkgs; };
   zshCommandTimePkg = pkgs.zsh-command-time.overrideAttrs (
     old:
     assert old.version == "2020-11-15";
@@ -24,6 +25,7 @@ in
 
   # right prompt
   export RPROMPT='$(${lib.getExe pkgs.gitprompt-rs} zsh)'
+  ${rightPromptConf}
 
   # syntax highlighting plugin
   typeset -gA FAST_BLIST_PATTERNS
