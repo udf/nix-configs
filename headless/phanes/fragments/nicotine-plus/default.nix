@@ -15,6 +15,24 @@ let
       unstablePkgs = unstablePkgs;
     }
   );
+  # 7.0.0 upgrade is broken, downgrade until fix is merged: https://github.com/NixOS/nixpkgs/pull/594383
+  xpraPkg = pkgs.xpra.overrideAttrs (
+    old:
+    let
+      # MARK: pinned version
+      version = "6.5.6";
+    in
+    {
+      version = version;
+      __structuredAttrs = true;
+      src = pkgs.fetchFromGitHub {
+        owner = "Xpra-org";
+        repo = "xpra";
+        tag = "v${version}";
+        hash = "sha256-yp38k2uKDz+3Z/sh2qDY0u9Gp3c32DsWvs9y6QOb1XE=";
+      };
+    }
+  );
 in
 {
   systemd.services.xpra-nicotine = {
@@ -43,11 +61,11 @@ in
       RestartMode = "direct";
       WorkingDirectory = "/home/nicotine";
       ExecStartPre = [
-        "${pkgs.xpra}/bin/xpra list"
+        "${xpraPkg}/bin/xpra list"
         "${pkgs.coreutils}/bin/rm -fr /run/user/${userId}/xpra/100"
       ];
       ExecStart = ''
-        ${pkgs.xpra}/bin/xpra start \
+        ${xpraPkg}/bin/xpra start \
           --daemon=off \
           --opengl=on \
           --clipboard=on \
@@ -87,7 +105,7 @@ in
     createHome = true;
     linger = true;
     openssh.authorizedKeys.keys = config.users.users.sam.openssh.authorizedKeys.keys;
-    packages = [ pkgs.xpra ];
+    packages = [ xpraPkg ];
     group = "nicotine";
   };
 }
