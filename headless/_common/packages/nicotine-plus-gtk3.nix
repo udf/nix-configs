@@ -10,7 +10,6 @@
   glib,
   python3Packages,
   config,
-  libadwaita,
 }:
 let
   pname = "nicotine-plus";
@@ -36,10 +35,6 @@ python3Packages.buildPythonApplication {
     gtk3
   ];
 
-  buildInputs = [
-    libadwaita
-  ];
-
   dependencies = [
     python3Packages.pygobject3
   ];
@@ -55,6 +50,7 @@ python3Packages.buildPythonApplication {
   dontWrapGAppsHook = true;
   preFixup = ''
     makeWrapperArgs+=("''${gappsWrapperArgs[@]}")
+    makeWrapperArgs+=(--set NICOTINE_GTK_VERSION 3)
   '';
 
   doCheck = false;
