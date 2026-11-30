@@ -143,6 +143,18 @@ if [[ -v CLIPCMD ]]; then
   bindkey -r "^X^X"
 fi
 
+# run program with specified env variables
+# with-env /path/to/file.env /path/to/program
+with-env() {
+  (
+    set -a
+    source "${1:-.env}"
+    set +a
+    shift
+    exec "$@"
+  )
+}
+
 # colour aliases
 alias ls='ls --color=auto'
 alias grep='grep --colour=auto'
