@@ -8,7 +8,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nixos-hardware.url = "github:NixOS/nixos-hardware/master";
+    # nixos-hardware.url = "github:NixOS/nixos-hardware/master";
 
     snirid = {
       url = "git+file:///home/sam/proj/p/snirid";
@@ -20,10 +20,10 @@
       url = "github:catppuccin/nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    niri-virtual-outputs = {
-      url = "github:willybarret/niri/wip/virtual-outputs";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # niri-virtual-outputs = {
+    #   url = "github:willybarret/niri/wip/virtual-outputs";
+    #   inputs.nixpkgs.follows = "nixpkgs";
+    # };
     niri-main = {
       url = "github:niri-wm/niri";
       inputs.nixpkgs.follows = "nixpkgs";

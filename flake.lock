@@ -232,28 +232,6 @@
         "type": "github"
       }
     },
-    "niri-virtual-outputs": {
-      "inputs": {
-        "nixpkgs": [
-          "riko",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1789785573,
-        "narHash": "sha256-OWF03QF62Q8HJ3fCme3I3GX7dKX9YU+JD7bhTiIzfQ4=",
-        "owner": "willybarret",
-        "repo": "niri",
-        "rev": "7fd585dd44ed67644977dd9561bb6e8b3837f8f7",
-        "type": "github"
-      },
-      "original": {
-        "owner": "willybarret",
-        "ref": "wip/virtual-outputs",
-        "repo": "niri",
-        "type": "github"
-      }
-    },
     "nix-colorizer": {
       "locked": {
         "lastModified": 1750078528,
@@ -287,25 +265,6 @@
       "original": {
         "owner": "nix-community",
         "repo": "nix-index-database",
-        "type": "github"
-      }
-    },
-    "nixos-hardware": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_7"
-      },
-      "locked": {
-        "lastModified": 1795958226,
-        "narHash": "sha256-cwreYPsXjb0jPbE1BJAugOc+xXi4UfH6U3WLJJ3NBdU=",
-        "owner": "NixOS",
-        "repo": "nixos-hardware",
-        "rev": "ea392e95934155edf72f1caece1d6ba4d05cbcbb",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "master",
-        "repo": "nixos-hardware",
         "type": "github"
       }
     },
@@ -473,19 +432,6 @@
     },
     "nixpkgs_7": {
       "locked": {
-        "lastModified": 1789546076,
-        "narHash": "sha256-vWkSk5bbfTqdtMoSgD9FshACO8JCvXTFi+3cqEp0mH0=",
-        "rev": "b1b875982b17dabde9b4a37f3e229e74913e6db3",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1074753.b1b875982b17/nixexprs.tar.xz"
-      },
-      "original": {
-        "type": "tarball",
-        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
-      }
-    },
-    "nixpkgs_8": {
-      "locked": {
         "lastModified": 1795911899,
         "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
         "owner": "nixos",
@@ -521,16 +467,14 @@
         "catppuccin": "catppuccin",
         "home-manager": "home-manager",
         "niri-main": "niri-main",
-        "niri-virtual-outputs": "niri-virtual-outputs",
         "nix-colorizer": "nix-colorizer",
-        "nixos-hardware": "nixos-hardware",
-        "nixpkgs": "nixpkgs_8",
+        "nixpkgs": "nixpkgs_7",
         "snirid": "snirid",
         "wayland-pipewire-idle-inhibit": "wayland-pipewire-idle-inhibit"
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-+yV71BIld3u90IZ6KvRNgtYFRWjqocu9R3HFmbGrU+8=",
+        "narHash": "sha256-d6wwLUKODCH5FByuGIDUPzLqTnRZ/sIyuR6sBGAawGQ=",
         "path": "./graphical/riko",
         "type": "path"
       },
