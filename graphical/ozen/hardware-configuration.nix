@@ -35,9 +35,20 @@
     device = "bathwater/soap/root";
     fsType = "zfs";
   };
-
   fileSystems."/nix" = {
     device = "bathwater/soap/nix";
+    fsType = "zfs";
+  };
+  fileSystems."/tmp" = {
+    device = "bathwater/soap/tmp";
+    fsType = "zfs";
+  };
+  fileSystems."/qbit" = {
+    device = "bathwater/soap/qbit";
+    fsType = "zfs";
+  };
+  fileSystems."/games" = {
+    device = "bathwater/soap/games";
     fsType = "zfs";
   };
 
@@ -45,14 +56,8 @@
     device = "bathwater/ducks/home";
     fsType = "zfs";
   };
-
   fileSystems."/var" = {
     device = "bathwater/ducks/var";
-    fsType = "zfs";
-  };
-
-  fileSystems."/tmp" = {
-    device = "bathwater/soap/tmp";
     fsType = "zfs";
   };
 
