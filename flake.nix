@@ -14,6 +14,7 @@
     durga.url = "path:./headless/durga";
     phanes.url = "path:./headless/phanes";
     riko.url = "path:./graphical/riko";
+    ozen.url = "path:./graphical/ozen";
   };
 
   outputs =
@@ -89,6 +90,7 @@
             durga = "headless/durga";
             phanes = "headless/phanes";
             riko = "graphical/riko";
+            ozen = "graphical/ozen";
           };
 
       devShells = forSystems [ "x86_64-linux" ] (
