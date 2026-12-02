@@ -61,6 +61,14 @@
     fsType = "zfs";
   };
 
+  fileSystems."/arch" = {
+    device = "/dev/disk/by-uuid/55926912-e57e-4a9d-8eed-7f5979e369fd";
+    fsType = "btrfs";
+    options = [
+      "ro"
+    ];
+  };
+
   swapDevices = [ ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
