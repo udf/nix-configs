@@ -106,11 +106,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795767995,
-        "narHash": "sha256-ttivMJX0RaqFVnq08hWVlxAZA3wFN/1MA1ryrm3MwzA=",
+        "lastModified": 1796115510,
+        "narHash": "sha256-Gqh1WHCFPExWbKiT45sMaurf/CB5qglzhrKufqkl+jk=",
         "owner": "catppuccin",
         "repo": "nix",
-        "rev": "52d3e4d6acd366265fdb19e64c660b40c5ba4ee4",
+        "rev": "0a5b8d17532c17b5fad342bd2834584ed46889fc",
         "type": "github"
       },
       "original": {
@@ -262,11 +262,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796066311,
-        "narHash": "sha256-eJpMNE/0ncEv/deNrr8wxhF4E/LZqHeDFDOkumUoR8c=",
+        "lastModified": 1796230872,
+        "narHash": "sha256-9a7gXi6n3D0sDrTLAxe7nPuGnORAJLEUD5RdYAnQaIs=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "84b10ba48b25ae0e8a87867684e5f025f550db58",
+        "rev": "143473a3f5ea6e53c3b3160ea2fa1bf0d57c2440",
         "type": "github"
       },
       "original": {
@@ -437,11 +437,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1796052521,
-        "narHash": "sha256-bUJQB423DC26pCIu4+DcBunRJwoyz7GZxKD/k/NKUjg=",
+        "lastModified": 1796090349,
+        "narHash": "sha256-5srci57zsJ5GoJXaLjCpxTUI/D8FJTt+uDCcC4gMcC0=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "19160084b0cc42000496021458929aa1b5c34f81",
+        "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
         "type": "github"
       },
       "original": {
@@ -549,11 +549,11 @@
     },
     "nixpkgs_8": {
       "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "type": "github"
       },
       "original": {
@@ -612,7 +612,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-m0hudXmrLOMQ4idMJc8poccHWkbXJgngK/YR5AiFrZk=",
+        "narHash": "sha256-I59OCwjFeL/H9E974CpUWnFY0aLHn9ROLLEILysssrU=",
         "path": "./graphical/riko",
         "type": "path"
       },
@@ -661,11 +661,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795914788,
-        "narHash": "sha256-SaghMY8iC7cNvGzM7d0RKFLuEuI9fyLdx8EXzxprQkY=",
+        "lastModified": 1796050395,
+        "narHash": "sha256-fdrnnWstv7DOk/XfSumj1id1BzLEIGSESTYWFfG8kxY=",
         "ref": "refs/heads/master",
-        "rev": "f3c2bbe3c18f3ec636ef7f2324748654c54f2ee5",
-        "revCount": 31,
+        "rev": "5340d7a9930b7fecffb86770a33d0eb581901d4a",
+        "revCount": 32,
         "type": "git",
         "url": "file:///home/sam/proj/p/snirid"
       },
