@@ -55,7 +55,6 @@ class SeekDaemon:
         await self.player.call_seek(offset)
       except Exception as error:
         print(f'Failed to seek: {error}', flush=True)
-        raise
 
 
 async def main():
