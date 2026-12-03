@@ -7,20 +7,34 @@ let
     "security"
   ];
 
-  # TODO: Assert for unknown namespaces
+  hmSysCfg = config.home-manager.users.sam.systemConfig or { };
+  unknownNamespaces = lib.subtractLists forwardedSystemNamespaces (builtins.attrNames hmSysCfg);
+
   forwardedSystemConfig = builtins.listToAttrs (
     map (namespace: {
       name = namespace;
-      value = lib.attrByPath [ "home-manager" "users" "sam" "systemConfig" namespace ] { } config;
+      value = hmSysCfg.${namespace} or { };
     }) forwardedSystemNamespaces
   );
 in
 {
-  home-manager.users.sam = import ../../_home-manager/riko/home.nix;
+  config = lib.mkMerge [
+    {
 
-  systemd.services."home-manager-sam" = {
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-  };
+      assertions = [
+        {
+          assertion = unknownNamespaces == [ ];
+          message = "Home Manager systemConfig contains unknown namespaces: ${toString unknownNamespaces}";
+        }
+      ];
+
+      home-manager.users.sam = import ../../_home-manager/${config.networking.hostName}/home.nix;
+
+      systemd.services."home-manager-sam" = {
+        after = [ "network-online.target" ];
+        wants = [ "network-online.target" ];
+      };
+    }
+    forwardedSystemConfig
+  ];
 }
-// forwardedSystemConfig
