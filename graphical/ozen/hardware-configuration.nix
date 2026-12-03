@@ -43,8 +43,8 @@
     device = "bathwater/soap/tmp";
     fsType = "zfs";
   };
-  fileSystems."/qbit" = {
-    device = "bathwater/soap/qbit";
+  fileSystems."/downloads" = {
+    device = "bathwater/soap/downloads";
     fsType = "zfs";
   };
   fileSystems."/games" = {
