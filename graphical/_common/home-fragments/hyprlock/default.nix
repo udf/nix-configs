@@ -1,11 +1,11 @@
 {
-  osConfig,
+  config,
   lib,
   pkgs,
   ...
 }:
 let
-  inherit (osConfig.custom.catppuccin) accentColourHex paletteHex;
+  inherit (config.custom.catppuccin) accentColourHex paletteHex;
   accentColorRGBA = "rgba(${lib.removePrefix "#" accentColourHex}ff)";
   backgroundColourHex = paletteHex.base;
   hyprlockAccentLineWebp =
@@ -40,44 +40,47 @@ let
       '';
 in
 {
-  programs.hyprlock = {
-    enable = true;
-    extraConfig = ''
-      shape {
-        monitor =
-        size = 100%, 5.5
-        color = ${accentColorRGBA}
-        rounding = 0
-        border_size = 0
-        border_color = rgb(0, 0, 0, 0.0)
+  home-manager.owner = {
+    programs.hyprlock = {
+      enable = true;
+      extraConfig = ''
+        shape {
+          monitor =
+          size = 100%, 5.5
+          color = ${accentColorRGBA}
+          rounding = 0
+          border_size = 0
+          border_color = rgb(0, 0, 0, 0.0)
 
-        position = 0, -50
-        halign = center
-        valign = center
+          position = 0, -50
+          halign = center
+          valign = center
 
-        zindex = 0
-      }
-
-      image {
-        monitor =
-        path = ${hyprlockAccentLineWebp}/share/gray0_ctp_on_line_crop.webp
-        size = 110
-        position = 30%, 0
-        border_size = 0
-        rounding = 0
-        halign = left
-        valign = center
-        zindex = 1
-      }
-
-      auth {
-        fingerprint {
-          enabled = true
+          zindex = 0
         }
-      }
-    '';
+
+        image {
+          monitor =
+          path = ${hyprlockAccentLineWebp}/share/gray0_ctp_on_line_crop.webp
+          size = 110
+          position = 30%, 0
+          border_size = 0
+          rounding = 0
+          halign = left
+          valign = center
+          zindex = 1
+        }
+
+        auth {
+          fingerprint {
+            enabled = true
+          }
+        }
+      '';
+    };
   };
-  systemConfig.security.pam.services.hyprlock = {
+
+  security.pam.services.hyprlock = {
     enable = true;
     fprintAuth = false;
   };

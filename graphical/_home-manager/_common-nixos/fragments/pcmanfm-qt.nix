@@ -6,6 +6,4 @@
     shared-mime-info
     kdePackages.qtsvg
   ];
-
-  systemConfig.services.gvfs.enable = true;
 }

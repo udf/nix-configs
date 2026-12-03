@@ -16,10 +16,7 @@ in
 {
   imports = builtins.filter (p: p != ./default.nix) (customUtils.listImportable ./.);
 
-  wayland.windowManager.niri = {
-    enable = true;
-    checkConfig = false;
-  };
+  wayland.windowManager.niri.enable = true;
 
   # checkPhase runs sandboxed and can't read the out-of-store symlink
   # so validate against a real store path instead
@@ -52,9 +49,4 @@ in
     wlr-randr
     wl-clipboard
   ];
-
-  systemConfig.services.displayManager = {
-    defaultSession = "niri";
-    sessionPackages = [ niriPkg ];
-  };
 }

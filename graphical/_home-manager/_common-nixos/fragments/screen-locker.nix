@@ -5,7 +5,12 @@
   ...
 }:
 {
-  imports = [ ./hyprlock ];
+  assertions = [
+    {
+      assertion = config.programs.hyprlock.enable;
+      message = "screen-locker.service requires programs.hyprlock.enable to be true";
+    }
+  ];
 
   systemd.user.services.screen-locker = {
     Unit = {
