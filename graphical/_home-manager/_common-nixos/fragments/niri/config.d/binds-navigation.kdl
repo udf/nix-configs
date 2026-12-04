@@ -6,6 +6,7 @@ binds {
   Mod+Home { focus-column-first; }
   Mod+End { focus-column-last; }
 
+  // TODO: Replace these with a script to do move-COLUMN-up-or-to-workspace-up
   Mod+Shift+Up    { move-window-up-or-to-workspace-up; }
   Mod+Shift+Down  { move-window-down-or-to-workspace-down; }
   Mod+Shift+Left  { move-column-left; }
