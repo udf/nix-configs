@@ -48,6 +48,7 @@
             inputs = allInputs;
             hostFlakePath = "./${hostDir}";
             customUtils = customUtils;
+            hostName = hostName;
           };
           modules = [
             (./. + "/${hostDir}/configuration.nix")

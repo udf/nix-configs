@@ -8,9 +8,7 @@ in
     (inputs.self + /common/fragments)
     (inputs.self + /common/modules)
     ./_common/fragments
-    ./_common/home-fragments
     ./_common/modules
     (sourceDir + /fragments)
-    (sourceDir + /home-fragments)
   ];
 }
