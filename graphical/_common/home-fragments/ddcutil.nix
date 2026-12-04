@@ -17,7 +17,7 @@
           lib.nameValuePair "ddcutil-DELL-S2721DGF-Input-${inputName}" {
             name = "DELL S2721DGF: ${inputName} Input";
             exec = ''${lib.getExe pkgs.ddcutil} --model "DELL S2721DGF" setvcp 60 ${hexCode}'';
-            icon = config.custom.icons.findIconPath "video-display";
+            icon = config.custom.icons.findIconPath "display-symbolic";
             comment = "Changes the input of a connected DELL S2721DGF to ${inputName}";
           }
         )

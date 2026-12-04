@@ -7,6 +7,7 @@
 let
   cfg = config.custom.icons;
 
+  # share/icons/Papirus/16x16/symbolic/apps/display-symbolic.svg
   findIconPath =
     name:
     let
@@ -17,11 +18,11 @@ let
               theme,
               pkg,
               size,
+              majorCat,
               cat,
-              suffix,
               ext,
             }:
-            "${pkg}/share/icons/${theme}/${size}/${cat}/${name}${suffix}.${ext}"
+            "${pkg}/share/icons/${theme}/${size}${majorCat}/${cat}/${name}.${ext}"
           )
           {
             theme = cfg.themePriority;
@@ -34,7 +35,10 @@ let
               "24x24"
               "22x22"
               "16x16"
-              "symbolic"
+            ];
+            majorCat = [
+              "/symbolic"
+              "/"
             ];
             cat = [
               "apps"
@@ -46,10 +50,6 @@ let
               "actions"
               "emblems"
               "ui"
-            ];
-            suffix = [
-              ""
-              "-symbolic"
             ];
             ext = [
               "svg"
