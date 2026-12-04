@@ -17,13 +17,14 @@
     gtk.enable = true;
   };
 
-  home.packages = with pkgs; [
-    kdePackages.breeze-icons
-    adwaita-icon-theme
-    config.gtk.iconTheme.package
-    config.gtk.theme.package
-    kdePackages.qtstyleplugin-kvantum
-  ];
+  home.packages =
+    with pkgs;
+    [
+      config.gtk.iconTheme.package
+      config.gtk.theme.package
+      kdePackages.qtstyleplugin-kvantum
+    ]
+    ++ osConfig.custom.icons.iconPackages;
 
   gtk = {
     colorScheme = "dark";
