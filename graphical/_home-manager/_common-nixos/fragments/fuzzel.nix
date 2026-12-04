@@ -4,6 +4,7 @@
     settings = {
       main = {
         icon-theme = "Papirus";
+        dpi-aware = "no";
       };
     };
   };
