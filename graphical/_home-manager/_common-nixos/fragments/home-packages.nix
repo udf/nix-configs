@@ -7,6 +7,7 @@
     hyperfine
     demucs-rs
     sshfs
+    wol
     e2fsprogs
 
     # tui
