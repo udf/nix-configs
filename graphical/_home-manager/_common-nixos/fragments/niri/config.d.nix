@@ -24,6 +24,7 @@ in
     (hmRootPath + "/_common-nixos/fragments/alacritty.nix")
     (hmRootPath + "/_common-nixos/fragments/pcmanfm-qt.nix")
     (hmRootPath + "/_common-nixos/fragments/firefox.nix")
+    (hmRootPath + "/_common-nixos/fragments/fuzzel.nix")
   ];
 
   custom.niri.extraConfigFiles = kdlPaths;
@@ -31,9 +32,6 @@ in
   home.packages = with pkgs; [
     # binds-fn-mediakeys.kdl
     brightnessctl
-
-    # binds-programs.kdl
-    fuzzel
 
     # startup-programs.kdl
     waybar
