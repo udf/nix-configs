@@ -37,6 +37,7 @@
 
     # node
     nodejs
+    yarn
     prettier
     eslint
 
