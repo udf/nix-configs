@@ -6,6 +6,7 @@
     gcc
     hyperfine
     demucs-rs
+    sshfs
     e2fsprogs
 
     # tui
