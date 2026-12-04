@@ -5,6 +5,7 @@
       main = {
         icon-theme = "Papirus";
         dpi-aware = "no";
+        font = "Hack Nerd Font:size=16";
       };
     };
   };
