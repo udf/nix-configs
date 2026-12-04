@@ -1,5 +1,5 @@
 input {
   mouse {
-    accel-speed -0.35
+    accel-speed -0.4
   }
 }
