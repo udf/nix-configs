@@ -13,6 +13,10 @@
     # tui
     nvtop
 
+    # dictionaries
+    hunspell
+    hunspellDicts.en_GB-large
+
     # graphical tools
     bottles
     kdePackages.partitionmanager
