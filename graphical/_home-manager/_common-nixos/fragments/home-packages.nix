@@ -3,7 +3,6 @@
 {
   home.packages = with pkgs; [
     # tools
-    gcc
     hyperfine
     demucs-rs
     sshfs
@@ -35,7 +34,9 @@
     telegram-desktop
     signal-desktop
 
-    # node
+    # code
+    gcc
+
     nodejs
     yarn
     prettier
