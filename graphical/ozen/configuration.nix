@@ -42,9 +42,24 @@
   time.timeZone = "Africa/Johannesburg";
 
   services.xserver.xkb = {
-    layout = "us";
-    variant = "";
+    layout = "us-iso";
+    variant = "altgr-intl";
+    model = "pc105";
+    extraLayouts.us-iso = {
+      description = "US International (AltGr) with ISO backslash";
+      languages = [ "eng" ];
+      symbolsFile = pkgs.writeText "us-iso" ''
+        default partial alphanumeric_keys
+        xkb_symbols {
+          include "pc+us(altgr-intl)+inet(evdev)+compose(ralt)"
+          key <LSGT> { [ backslash, bar, backslash, bar ] };
+        };
+      '';
+    };
   };
+
+  console.useXkbConfig = false;
+  console.keyMap = "us";
 
   # This option defines the first version of NixOS you have installed on this particular machine,
   # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.
