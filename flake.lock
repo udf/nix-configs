@@ -612,7 +612,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-rgK62V/bRUUvovXTvtI6dZARSU012avTFI1z8RoQWSQ=",
+        "narHash": "sha256-te4luKZQJ+oyvhv/gGNcHxUVrqN4FZ88nXy6gQJDiNI=",
         "path": "./graphical/riko",
         "type": "path"
       },
