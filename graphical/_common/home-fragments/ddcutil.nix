@@ -1,8 +1,31 @@
-{ pkgs, ... }: {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
   home-manager.owner = {
     home.packages = [
       pkgs.ddcutil
     ];
+
+    xdg.desktopEntries =
+      lib.mapAttrs'
+        (
+          inputName: hexCode:
+          lib.nameValuePair "ddcutil-DELL-S2721DGF-Input-${inputName}" {
+            name = "DELL S2721DGF: ${inputName} Input";
+            exec = ''${lib.getExe pkgs.ddcutil} --model "DELL S2721DGF" setvcp 60 ${hexCode}'';
+            icon = config.custom.icons.findIconPath "video-display";
+            comment = "Changes the input of a connected DELL S2721DGF to ${inputName}";
+          }
+        )
+        {
+          DP = "0x10";
+          HDMI1 = "0x11";
+          HDMI2 = "0x12";
+        };
   };
 
   hardware.i2c.enable = true;
