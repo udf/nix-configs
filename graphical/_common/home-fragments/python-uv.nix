@@ -1,4 +1,9 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}:
 let
   uvPkg = pkgs.symlinkJoin {
     name = "uv-wrapped";
@@ -10,14 +15,20 @@ let
     '';
     meta = pkgs.uv.meta;
   };
-  pythonPkg = (
-    pkgs.python3.withPackages (
-      ps: with ps; [
-        numpy
-        matplotlib
-        ffmpeg-python
-      ]
-    )
+
+  uvActivationPkg = pkgs.writeShellScriptBin "uv" ''
+    exit 0
+  '';
+
+  replaceUvActivationPkg =
+    script: lib.replaceStrings [ (lib.getExe uvActivationPkg) ] [ (lib.getExe uvPkg) ] script;
+
+  pythonPkg = pkgs.python3.withPackages (
+    ps: with ps; [
+      numpy
+      matplotlib
+      ffmpeg-python
+    ]
   );
 in
 {
@@ -25,6 +36,7 @@ in
     home.packages = [
       pkgs.pypy3
       pythonPkg
+      uvPkg
     ];
 
     home.sessionVariables = {
@@ -33,12 +45,11 @@ in
 
     programs.uv = {
       enable = true;
-      package = uvPkg;
+      package = (lib.lowPrio uvActivationPkg);
       python = {
         versions = [ "3.15" ];
         prune = true;
       };
-      # Note: upgrade with uv tool upgrade --reinstall --all
       tool = {
         prune = true;
         packages = [
@@ -50,11 +61,63 @@ in
         python-preference = "only-managed";
       };
     };
-  };
 
-  # TODO: move home.activation.{uvPython,uvTool} into their own user unit
-  systemd.services."home-manager-sam" = {
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
+    systemd.user.services.uv-python = {
+      Unit = {
+        Description = "Manage uv-managed Python installations";
+        After = [ "network-online.target" ];
+        Wants = [ "network-online.target" ];
+      };
+      Install.WantedBy = [ "default.target" ];
+      Service = {
+        Type = "oneshot";
+        Environment = [
+          "PATH=${
+            lib.makeBinPath [
+              pkgs.coreutils
+              pkgs.jq
+              pkgs.gnugrep
+              pkgs.gnused
+            ]
+          }"
+        ];
+        ExecStart = pkgs.writeShellScript "uv-python" ''
+          set -euo pipefail
+          run() { "$@"; }
+          VERBOSE_ARG=""
+          ${replaceUvActivationPkg config.home-manager.owner.home.activation.uvPython.data}
+        '';
+      };
+    };
+
+    systemd.user.services.uv-tool = {
+      Unit = {
+        Description = "Manage uv tools";
+        After = [
+          "network-online.target"
+          "uv-python.service"
+        ];
+        Wants = [ "network-online.target" ];
+        Requires = [ "uv-python.service" ];
+      };
+      Install.WantedBy = [ "default.target" ];
+      Service = {
+        Type = "oneshot";
+        Environment = [
+          "PATH=${
+            lib.makeBinPath [
+              pkgs.coreutils
+              pkgs.jq
+            ]
+          }"
+        ];
+        ExecStart = pkgs.writeShellScript "uv-tool" ''
+          set -euo pipefail
+          run() { "$@"; }
+          VERBOSE_ARG=""
+          ${replaceUvActivationPkg config.home-manager.owner.home.activation.uvTool.data}
+        '';
+      };
+    };
   };
 }
