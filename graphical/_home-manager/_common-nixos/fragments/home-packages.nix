@@ -6,7 +6,6 @@
     gcc
     hyperfine
     demucs-rs
-    bintools
     e2fsprogs
 
     # tui
