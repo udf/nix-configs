@@ -6,6 +6,16 @@
     gcc
     hyperfine
     demucs-rs
+    bintools
+    e2fsprogs
+
+    # tui
+    nvtop
+
+    # graphical tools
+    bottles
+    kdePackages.partitionmanager
+    gparted-full
 
     # graphical editors
     gimp
