@@ -28,6 +28,9 @@
     kdePackages.kdenlive
     aegisub
 
+    # browsers
+    ungoogled-chromium
+
     # chat
     telegram-desktop
     signal-desktop
