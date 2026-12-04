@@ -18,6 +18,7 @@
     zip
     unzip
     atool
+    p7zip
 
     # hardware/system inspection
     tree
