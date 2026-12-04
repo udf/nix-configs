@@ -3,8 +3,6 @@ layout {
 
   center-focused-column "never"
 
-  always-center-single-column
-
   preset-column-widths {
     proportion 0.5
     proportion 1.0
