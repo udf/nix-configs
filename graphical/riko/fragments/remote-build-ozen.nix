@@ -18,6 +18,7 @@
           IdentitiesOnly yes
           IdentityFile /root/.ssh/id_rbuild_ozen
           ConnectTimeout 1
+          ConnectionAttempts 1
       '';
     };
     home.stateVersion = "25.11";
@@ -25,7 +26,7 @@
 
   nix = {
     settings = {
-      substituters = [
+      extra-substituters = [
         "ssh-ng://rbuild@ozen"
       ];
       trusted-public-keys = [
