@@ -31,7 +31,7 @@
       CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_performance";
       CPU_ENERGY_PERF_POLICY_ON_SAV = "power";
 
-      PLATFORM_PROFILE_ON_AC = "balanced";
+      PLATFORM_PROFILE_ON_AC = "performance";
       PLATFORM_PROFILE_ON_BAT = "quiet";
 
       CPU_SCALING_MIN_FREQ_ON_AC = 423206;
