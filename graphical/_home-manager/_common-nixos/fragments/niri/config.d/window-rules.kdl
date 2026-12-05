@@ -31,6 +31,18 @@ window-rule {
 }
 
 window-rule {
+  match app-id=r#"org.telegram.desktop$"# title="^Media viewer$"
+  open-floating true
+
+  default-column-width { proportion 1.0; }
+  default-window-height { proportion 1.0; }
+
+  border {
+    off
+  }
+}
+
+window-rule {
   match app-id=r#"^discord$"#
   on-xdg-activate "focus"
 }
