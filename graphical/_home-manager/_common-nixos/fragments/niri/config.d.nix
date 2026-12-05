@@ -27,7 +27,7 @@ in
     (hmRootPath + "/_common-nixos/fragments/fuzzel.nix")
   ];
 
-  custom.niri.extraConfigFiles = kdlPaths;
+  custom.niri.extraConfigFiles = lib.mkOrder 100 kdlPaths;
 
   home.packages = with pkgs; [
     # binds-fn-mediakeys.kdl
