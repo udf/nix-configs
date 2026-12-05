@@ -30,7 +30,7 @@ let
         "$vikunja-font: 'Quicksand', 'Open Sans', sans-serif;"
     '';
   });
-  patchedPkg = srcPkg.overrideAttrs (oldAttrs: {
+  patchedPkg = srcPkg.overrideAttrs (_oldAttrs: {
     frontend = patchedFrontend;
     prePatch = ''
       cp -r ${patchedFrontend} frontend/dist

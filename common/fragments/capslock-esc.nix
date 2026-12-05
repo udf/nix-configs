@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ ... }:
 {
   services.udev.extraHwdb = ''
     evdev:atkbd:*

@@ -54,7 +54,7 @@ let
       paletteSource = originalSources.palette.src or null;
 
       sources = originalSources.overrideScope (
-        final: prev: {
+        _final: prev: {
           palette =
             pkgs.runCommand "catppuccin-palette-overridden"
               {

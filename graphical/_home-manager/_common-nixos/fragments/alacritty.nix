@@ -1,6 +1,5 @@
 {
   osConfig,
-  lib,
   pkgs,
   ...
 }:

@@ -1,8 +1,6 @@
 {
-  lib,
   buildPythonPackage,
   fetchFromGitHub,
-  callPackage,
   setuptools,
   aiohttp,
   systemd-python,

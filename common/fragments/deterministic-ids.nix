@@ -5,8 +5,8 @@
 with lib;
 with builtins;
 let
-  userFilter = v: filterAttrs (user: opts: (opts.uid == null)) v;
-  groupFilter = v: filterAttrs (group: opts: (opts.gid == null)) v;
+  userFilter = v: filterAttrs (_user: opts: (opts.uid == null)) v;
+  groupFilter = v: filterAttrs (_group: opts: (opts.gid == null)) v;
 
   hexChars = listToAttrs (
     imap0 (i: v: {

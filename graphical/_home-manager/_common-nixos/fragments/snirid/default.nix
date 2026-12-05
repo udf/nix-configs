@@ -1,4 +1,4 @@
-{ pkgs, inputs, ... }: {
+{ pkgs, ... }: {
   custom.niri.extraConfigFiles = [
     # plugins/regent_urgent.py
     (pkgs.writeTextFile {

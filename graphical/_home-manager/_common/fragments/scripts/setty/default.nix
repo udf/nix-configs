@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 {
   namedPackages.setty = pkgs.writers.writePython3Bin "setty" {
     libraries = [ pkgs.python3Packages.boltons ];

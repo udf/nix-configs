@@ -1,6 +1,5 @@
 {
   config,
-  lib,
   pkgs,
   inputs,
   ...
@@ -17,7 +16,7 @@ let
   );
   # 7.0.0 upgrade is broken, downgrade until fix is merged: https://github.com/NixOS/nixpkgs/pull/594383
   xpraPkg = pkgs.xpra.overrideAttrs (
-    old:
+    _old:
     let
       # MARK: pinned version
       version = "6.5.6";

@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 pkgs.stdenv.mkDerivation {
   nativeBuildInputs = with pkgs; [ coreutils ];
   name = "dircolors-sh";
