@@ -19,7 +19,6 @@
         efiSupport = true;
         efiInstallAsRemovable = true;
         device = "nodev";
-        useOSProber = true;
       };
       efi.efiSysMountPoint = "/boot";
     };
