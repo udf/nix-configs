@@ -26,7 +26,7 @@
 
   nix = {
     settings = {
-      extra-substituters = [
+      trusted-substituters = [
         "ssh-ng://rbuild@ozen"
       ];
       trusted-public-keys = [
