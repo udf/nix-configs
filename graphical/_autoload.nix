@@ -1,5 +1,9 @@
-sourceDir:
-{ inputs, customUtils, ... }:
+{
+  inputs,
+  hostName,
+  customUtils,
+  ...
+}:
 let
   inherit (customUtils) listImportables;
 in
@@ -9,6 +13,6 @@ in
     (inputs.self + /common/modules)
     ./_common/fragments
     ./_common/modules
-    (sourceDir + /fragments)
+    ./${hostName}/fragments
   ];
 }

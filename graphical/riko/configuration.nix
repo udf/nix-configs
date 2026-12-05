@@ -2,7 +2,7 @@
 {
   imports = [
     ./hardware-configuration.nix
-    (import ../_autoload.nix ./.)
+    ../_autoload.nix
   ];
 
   boot = {

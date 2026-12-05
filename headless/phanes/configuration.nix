@@ -7,7 +7,7 @@
 {
   imports = [
     ./hardware-configuration.nix
-    (import ../_autoload.nix ./.)
+    ../_autoload.nix
   ];
 
   services.zfs.trim.enable = true;

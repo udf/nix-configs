@@ -6,7 +6,7 @@
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
-    (import ../_autoload.nix ./.)
+    ../_autoload.nix
   ];
 
   boot = {

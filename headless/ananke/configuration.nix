@@ -9,7 +9,7 @@ let
 in
 {
   imports = [
-    (import ../_autoload.nix ./.)
+    ../_autoload.nix
   ];
 
   nixpkgs.hostPlatform = lib.mkDefault "aarch64-linux";
