@@ -15,11 +15,11 @@ binds {
   Mod+Alt+Right { focus-window-down; }
 
   // Movement
-  // TODO: Replace these with a script to do move-COLUMN-up-or-to-MONITOR-up
+  // TODO: Replace up/down with a script to do move-COLUMN-up-or-to-MONITOR-up
   Mod+Shift+Up { move-window-up-or-to-workspace-up; }
   Mod+Shift+Down { move-window-down-or-to-workspace-down; }
-  Mod+Shift+Left { move-column-left; }
-  Mod+Shift+Right { move-column-right; }
+  Mod+Shift+Left { move-column-left-or-to-monitor-left; }
+  Mod+Shift+Right { move-column-right-or-to-monitor-right; }
 
   Mod+Ctrl+Shift+Up { move-column-to-workspace-up; }
   Mod+Ctrl+Shift+Down { move-column-to-workspace-down; }
@@ -28,8 +28,10 @@ binds {
 
   Mod+Page_Up { focus-workspace-up; }
   Mod+Page_Down { focus-workspace-down; }
-  Mod+Shift+Page_Up { move-workspace-up; }
-  Mod+Shift+Page_Down { move-workspace-down; }
+  Mod+Shift+Page_Up { move-column-to-workspace-up; }
+  Mod+Shift+Page_Down { move-column-to-workspace-down; }
+  Mod+Ctrl+Shift+Page_Up { move-workspace-up; }
+  Mod+Ctrl+Shift+Page_Down { move-workspace-down; }
 
   // Workspaces
   Mod+1 { focus-workspace 1; }
