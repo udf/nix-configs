@@ -1,20 +1,21 @@
 binds {
   // Focus
-  Mod+Up { focus-workspace-up; }
-  Mod+Down { focus-workspace-down; }
-  Mod+Left { focus-column-left; }
-  Mod+Right { focus-column-right; }
+  Mod+Up { focus-window-or-monitor-up; }
+  Mod+Down { focus-window-or-monitor-down; }
+  Mod+Left { focus-column-or-monitor-left; }
+  Mod+Right { focus-column-or-monitor-right; }
   Mod+Home { focus-column-first; }
   Mod+End { focus-column-last; }
 
   // tabs are visually laid out horizontally, while Niri navigates them vertically.
+  // TOOD: Mod+Alt could be better used for something else
   Mod+Alt+Up { focus-window-up; }
   Mod+Alt+Down { focus-window-down; }
   Mod+Alt+Left { focus-window-up; }
   Mod+Alt+Right { focus-window-down; }
 
   // Movement
-  // TODO: Replace these with a script to do move-COLUMN-up-or-to-workspace-up
+  // TODO: Replace these with a script to do move-COLUMN-up-or-to-MONITOR-up
   Mod+Shift+Up { move-window-up-or-to-workspace-up; }
   Mod+Shift+Down { move-window-down-or-to-workspace-down; }
   Mod+Shift+Left { move-column-left; }
@@ -25,8 +26,8 @@ binds {
   Mod+Ctrl+Shift+Left { move-column-to-first; }
   Mod+Ctrl+Shift+Right { move-column-to-last; }
 
-  Mod+Page_Up { move-workspace-up; }
-  Mod+Page_Down { move-workspace-down; }
+  Mod+Shift+Page_Up { move-workspace-up; }
+  Mod+Shift+Page_Down { move-workspace-down; }
 
   // Workspaces
   Mod+1 { focus-workspace 1; }
