@@ -1,4 +1,6 @@
 { osConfig, ... }: {
+  imports = [ ./alacritty.nix ];
+
   programs.fuzzel = {
     enable = true;
     settings = {
@@ -6,6 +8,7 @@
         icon-theme = "Papirus";
         dpi-aware = "no";
         font = "Hack Nerd Font:size=16";
+        terminal = "alacritty -e";
       };
     };
   };
