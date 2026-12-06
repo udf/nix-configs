@@ -26,6 +26,8 @@ binds {
   Mod+Ctrl+Shift+Left { move-column-to-first; }
   Mod+Ctrl+Shift+Right { move-column-to-last; }
 
+  Mod+Page_Up { focus-workspace-up; }
+  Mod+Page_Down { focus-workspace-down; }
   Mod+Shift+Page_Up { move-workspace-up; }
   Mod+Shift+Page_Down { move-workspace-down; }
 
