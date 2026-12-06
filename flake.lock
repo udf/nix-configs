@@ -575,7 +575,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-hyOhv3k24MRN3TeDWJxM6XxDnD4mECS++Ahz2+bb2a8=",
+        "narHash": "sha256-9sU0J+NE/rgkv1KZRp7CvglquAIb11JStnRAJ9d5XOg=",
         "path": "./graphical/ozen",
         "type": "path"
       },
