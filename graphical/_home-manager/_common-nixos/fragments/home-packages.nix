@@ -18,7 +18,6 @@
 
     # graphical tools
     bottles
-    kdePackages.partitionmanager
     gparted-full
 
     # graphical editors
