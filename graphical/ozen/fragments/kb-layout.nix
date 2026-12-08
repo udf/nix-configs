@@ -18,5 +18,4 @@
   };
 
   console.useXkbConfig = false;
-  console.keyMap = "us";
 }
