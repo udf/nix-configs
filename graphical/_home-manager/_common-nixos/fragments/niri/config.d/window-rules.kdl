@@ -13,14 +13,6 @@ window-rule {
 }
 
 window-rule {
-  match app-id=r#"at\.yrlf\.wl_mirror$"#
-  open-floating true
-  default-column-width { fixed 3840; }
-  default-window-height { fixed 1080; }
-  default-floating-position x=0 y=0 relative-to="top-right"
-}
-
-window-rule {
   match app-id=r#"org.freedesktop.impl.portal.desktop.kde$"#
   open-floating true
 }
