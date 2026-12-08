@@ -17,6 +17,9 @@ in
     (inputs.self + /graphical/${hostName}/home-fragments)
   ];
 
+  # https://github.com/nix-community/home-manager/issues/10203
+  systemd.services."home-manager-sam".environment.GIO_USE_VFS = "local";
+
   home-manager.owner =
     { ... }:
     {
