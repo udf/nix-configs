@@ -8,7 +8,7 @@ binds {
   Mod+End { focus-column-last; }
 
   // tabs are visually laid out horizontally, while Niri navigates them vertically.
-  // TOOD: Mod+Alt could be better used for something else
+  // TOOD: Mod+Alt could be better used for something else (probably focus-monitor)
   Mod+Alt+Up { focus-window-up; }
   Mod+Alt+Down { focus-window-down; }
   Mod+Alt+Left { focus-window-up; }
@@ -67,7 +67,10 @@ binds {
 
   Mod+Grave { focus-monitor-next; }
   Mod+Shift+Grave { move-column-to-monitor-next; }
-  Mod+Ctrl+Shift+Grave { move-workspace-to-monitor-next; }
+  Mod+Alt+Shift+Grave { move-workspace-to-monitor-next; }
+  Mod+Ctrl+Grave { focus-monitor-previous; }
+  Mod+Ctrl+Shift+Grave { move-column-to-monitor-previous; }
+  Mod+Ctrl+Alt+Shift+Grave { move-workspace-to-monitor-previous; }
 
   Mod+Ctrl+Alt+Shift+Up { move-workspace-to-monitor-up; }
   Mod+Ctrl+Alt+Shift+Down { move-workspace-to-monitor-down; }
