@@ -275,7 +275,7 @@
         "type": "github"
       }
     },
-    "niri-main": {
+    "niri-personal": {
       "inputs": {
         "nixpkgs": [
           "ozen",
@@ -283,20 +283,21 @@
         ]
       },
       "locked": {
-        "lastModified": 1796376917,
-        "narHash": "sha256-aPNggYKRA8cPowey7YDvl7z32atfVi90YDJcBReNJQI=",
-        "owner": "niri-wm",
+        "lastModified": 1796732998,
+        "narHash": "sha256-vTaSj/jwRHgRRwgxI7Nh3BIquTBRLth01ZSyr3GgwZM=",
+        "owner": "udf",
         "repo": "niri",
-        "rev": "531038d81871ab68c5d279156333ff52bee4df4b",
+        "rev": "0ccd2532ec2ee28a27e318e20ec92e79ebd7285c",
         "type": "github"
       },
       "original": {
-        "owner": "niri-wm",
+        "owner": "udf",
+        "ref": "personal",
         "repo": "niri",
         "type": "github"
       }
     },
-    "niri-main_2": {
+    "niri-personal_2": {
       "inputs": {
         "nixpkgs": [
           "riko",
@@ -304,15 +305,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796376917,
-        "narHash": "sha256-aPNggYKRA8cPowey7YDvl7z32atfVi90YDJcBReNJQI=",
-        "owner": "niri-wm",
+        "lastModified": 1796732998,
+        "narHash": "sha256-vTaSj/jwRHgRRwgxI7Nh3BIquTBRLth01ZSyr3GgwZM=",
+        "owner": "udf",
         "repo": "niri",
-        "rev": "531038d81871ab68c5d279156333ff52bee4df4b",
+        "rev": "0ccd2532ec2ee28a27e318e20ec92e79ebd7285c",
         "type": "github"
       },
       "original": {
-        "owner": "niri-wm",
+        "owner": "udf",
+        "ref": "personal",
         "repo": "niri",
         "type": "github"
       }
@@ -437,11 +439,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1796122893,
-        "narHash": "sha256-yWdn0ZJynCd2MH6Phnh4CBRNBgvkEQt07eGAvPh0yQ8=",
+        "lastModified": 1796307004,
+        "narHash": "sha256-sIqF3AGEo0BfrfsKxVQ5jdtEAwMInffjfJ5QCdL83lw=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "0239e8531fa85b5e6c75eb4bac462c20a9aae230",
+        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
         "type": "github"
       },
       "original": {
@@ -567,7 +569,7 @@
       "inputs": {
         "catppuccin": "catppuccin",
         "home-manager": "home-manager",
-        "niri-main": "niri-main",
+        "niri-personal": "niri-personal",
         "nix-colorizer": "nix-colorizer",
         "nixpkgs": "nixpkgs_6",
         "snirid": "snirid",
@@ -575,7 +577,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-9sU0J+NE/rgkv1KZRp7CvglquAIb11JStnRAJ9d5XOg=",
+        "narHash": "sha256-p+ZeAYEWSz2j3NR2PITrAgWbP+Vza0Meq+htdwnXEps=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -604,7 +606,7 @@
       "inputs": {
         "catppuccin": "catppuccin_2",
         "home-manager": "home-manager_2",
-        "niri-main": "niri-main_2",
+        "niri-personal": "niri-personal_2",
         "nix-colorizer": "nix-colorizer_2",
         "nixpkgs": "nixpkgs_8",
         "snirid": "snirid_2",
@@ -612,7 +614,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-wIszBjXVXi5+0ul673dQqeEW9snDlK7/+WIFt1E2ziw=",
+        "narHash": "sha256-jph6qwhKwMlMpsHmKDFkjLh23BSRoMDvTWuS0Mnt7fA=",
         "path": "./graphical/riko",
         "type": "path"
       },

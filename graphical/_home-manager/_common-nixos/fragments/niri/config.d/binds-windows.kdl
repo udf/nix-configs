@@ -1,5 +1,5 @@
 binds {
-  Mod+Q repeat=false { toggle-overview; }
+  Mod+Q repeat=false { toggle-overview all-outputs=false; }
   Mod+X repeat=false { close-window; }
 
   // Resizing

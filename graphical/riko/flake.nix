@@ -20,12 +20,8 @@
       url = "github:catppuccin/nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # niri-virtual-outputs = {
-    #   url = "github:willybarret/niri/wip/virtual-outputs";
-    #   inputs.nixpkgs.follows = "nixpkgs";
-    # };
-    niri-main = {
-      url = "github:niri-wm/niri";
+    niri-personal = {
+      url = "github:udf/niri/personal";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     wayland-pipewire-idle-inhibit = {
