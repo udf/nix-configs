@@ -8,6 +8,7 @@
     sshfs
     wol
     e2fsprogs
+    psmisc
 
     # tui
     nvtop
