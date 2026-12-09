@@ -7,6 +7,7 @@
 let
   real = {
     name = "SKYDATA S.P.A. TV-monitor 0x01010101";
+    port = "HDMI-A-1";
     w = 3840;
     h = 2160;
     x = 2560;
@@ -138,4 +139,9 @@ in
         }
       ];
     };
+
+  programs.waybar.settings.mainBar.output = lib.mkForce [
+    "!${real.port}"
+    "*"
+  ];
 }

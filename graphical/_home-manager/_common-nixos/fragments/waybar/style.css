@@ -1,0 +1,163 @@
+@define-color redder mix(@red, #ffffff, -0.5);
+
+window#waybar {
+  border-bottom: none;
+}
+
+/* workspaces */
+#workspaces > button {
+  margin: 0 4px;
+  padding: 0;
+  border-bottom: 3px solid @surface2;
+  box-shadow: none;
+}
+
+#workspaces button:hover {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+}
+
+#workspaces button.focused {
+  background-color: rgba(255, 255, 255, 0.25);
+  border-bottom: 3px solid @accent;
+  box-shadow: none;
+}
+#workspaces button.active {
+  background-color: @surface0;
+  border-bottom: none;
+  box-shadow: inset 0 -3px @surface2;
+}
+
+#workspaces button.urgent {
+  background-color: @redder;
+}
+
+/* mpd */
+#mpd {
+  background-color: @green;
+  color: @base;
+}
+
+#mpd.disconnected {
+  background-color: @redder;
+}
+
+#mpd.stopped {
+  background-color: @overlay0;
+}
+
+#mpd.paused {
+  background-color: @overlay0;
+}
+
+/* idle inhibitor */
+#idle_inhibitor {
+  background-color: @surface1;
+}
+
+#idle_inhibitor.activated {
+  background-color: @subtext1;
+  color: @surface1;
+}
+
+/* pulseaudio */
+#pulseaudio {
+  background-color: mix(@yellow, #ffffff, -0.5);
+  color: @crust;
+}
+
+#pulseaudio.muted {
+  background-color: @lavender;
+}
+
+#pulseaudio:hover {
+  background-color: @yellow;
+}
+
+/* network */
+#network {
+  background-color: @sapphire;
+  color: @crust;
+}
+
+#network.disconnected {
+  background-color: @redder;
+}
+
+/* power-profiles-daemon */
+#power-profiles-daemon.performance {
+  background-color: @redder;
+}
+
+#power-profiles-daemon.balanced {
+  background-color: @sapphire;
+  color: @crust;
+}
+
+#power-profiles-daemon.power-saver {
+  background-color: @green;
+  color: @crust;
+}
+
+/* cpu */
+#cpu {
+  background-color: @green;
+  color: @crust;
+}
+
+/* memory */
+#memory {
+  background-color: @lavender;
+  color: @crust;
+}
+
+/* temperature */
+#temperature {
+  background-color: @peach;
+  color: @crust;
+}
+
+#temperature.critical {
+  background-color: @redder;
+}
+
+#backlight {
+  background-color: @text;
+  color: @crust;
+}
+
+/* battery */
+#battery {
+  background-color: @text;
+  color: @crust;
+}
+
+#battery.charging,
+#battery.plugged {
+  background-color: @green;
+  color: @crust;
+}
+#battery.critical:not(.charging) {
+  background-color: @redder;
+  color: @crust;
+  animation-name: blink;
+  animation-duration: 0.5s;
+  animation-timing-function: steps(12);
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+/* clock */
+#clock {
+  background-color: @overlay0;
+}
+
+/* tray */
+#tray {
+  background-color: mix(@sky, #333, 0.5);
+}
+
+#tray > .needs-attention {
+  -gtk-icon-effect: highlight;
+  background-color: @redder;
+}

@@ -32,8 +32,5 @@ in
   home.packages = with pkgs; [
     # binds-fn-mediakeys.kdl
     brightnessctl
-
-    # startup-programs.kdl
-    waybar
   ];
 }
