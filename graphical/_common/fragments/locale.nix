@@ -13,26 +13,37 @@
           kdePackages.fcitx5-qt
           kdePackages.fcitx5-configtool
         ];
-        settings.globalOptions = {
-          "Behavior/DisabledAddons" = {
-            "0" = "clipboard";
+        settings = {
+          addons = {
+            classicui = {
+              globalSection = {
+                Font = "Sans Serif 12";
+                MenuFont = "Sans Serif 12";
+                TrayFont = "Sans Serif 12";
+              };
+            };
           };
+          globalOptions = {
+            "Behavior/DisabledAddons" = {
+              "0" = "clipboard";
+            };
 
-          "Hotkey/PrevPage" = {
-            "0" = "Page_Up";
-            "1" = "minus";
-          };
-          "Hotkey/NextPage" = {
-            "0" = "Page_Down";
-            "1" = "equal";
-          };
-          "Hotkey/PrevCandidate" = {
-            "0" = "Up";
-            "1" = "Shift+Tab";
-          };
-          "Hotkey/NextCandidate" = {
-            "0" = "Down";
-            "1" = "Tab";
+            "Hotkey/PrevPage" = {
+              "0" = "Page_Up";
+              "1" = "minus";
+            };
+            "Hotkey/NextPage" = {
+              "0" = "Page_Down";
+              "1" = "equal";
+            };
+            "Hotkey/PrevCandidate" = {
+              "0" = "Up";
+              "1" = "Shift+Tab";
+            };
+            "Hotkey/NextCandidate" = {
+              "0" = "Down";
+              "1" = "Tab";
+            };
           };
         };
       };
