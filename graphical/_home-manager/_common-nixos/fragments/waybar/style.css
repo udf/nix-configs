@@ -40,14 +40,15 @@ window#waybar {
 
 #mpd.disconnected {
   background-color: @redder;
+  color: @text;
 }
 
 #mpd.stopped {
-  background-color: @overlay0;
+  background-color: mix(@green, #000000, 0.35);
 }
 
 #mpd.paused {
-  background-color: @overlay0;
+  background-color: mix(@green, #000000, 0.25);
 }
 
 /* idle inhibitor */
@@ -56,8 +57,8 @@ window#waybar {
 }
 
 #idle_inhibitor.activated {
-  background-color: @text1;
-  color: @surface1;
+  background-color: @text;
+  color: @crust;
 }
 
 /* pulseaudio */
@@ -107,7 +108,7 @@ window#waybar {
 
 /* memory */
 #memory {
-  background-color: @lavender;
+  background-color: mix(@lavender, #ffffff, -0.5);
   color: @crust;
 }
 
@@ -119,6 +120,7 @@ window#waybar {
 
 #temperature.critical {
   background-color: @redder;
+  color: @text;
 }
 
 #backlight {
@@ -139,7 +141,7 @@ window#waybar {
 }
 #battery.critical:not(.charging) {
   background-color: @redder;
-  color: @crust;
+  color: @text;
   animation-name: blink;
   animation-duration: 0.5s;
   animation-timing-function: steps(12);
