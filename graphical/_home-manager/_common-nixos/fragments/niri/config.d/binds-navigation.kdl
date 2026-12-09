@@ -1,18 +1,16 @@
 binds {
   // Focus
-  Mod+Up { focus-window-or-monitor-up; }
-  Mod+Down { focus-window-or-monitor-down; }
-  Mod+Left { focus-column-or-monitor-left; }
-  Mod+Right { focus-column-or-monitor-right; }
+  Mod+Up { focus-window-up; }
+  Mod+Down { focus-window-down; }
+  Mod+Left { focus-column-left; }
+  Mod+Right { focus-column-right; }
   Mod+Home { focus-column-first; }
   Mod+End { focus-column-last; }
 
-  // tabs are visually laid out horizontally, while Niri navigates them vertically.
-  // TOOD: Mod+Alt could be better used for something else (probably focus-monitor)
-  Mod+Alt+Up { focus-window-up; }
-  Mod+Alt+Down { focus-window-down; }
-  Mod+Alt+Left { focus-window-up; }
-  Mod+Alt+Right { focus-window-down; }
+  Mod+Alt+Up { focus-monitor-up; }
+  Mod+Alt+Down { focus-monitor-down; }
+  Mod+Alt+Left { focus-monitor-left; }
+  Mod+Alt+Right { focus-monitor-right; }
 
   // Movement
   // TODO: Replace up/down with a script to do move-COLUMN-up-or-to-MONITOR-up
