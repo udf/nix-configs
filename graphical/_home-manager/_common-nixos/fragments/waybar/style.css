@@ -56,7 +56,7 @@ window#waybar {
 }
 
 #idle_inhibitor.activated {
-  background-color: @subtext1;
+  background-color: @text1;
   color: @surface1;
 }
 

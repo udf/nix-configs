@@ -140,8 +140,14 @@ in
       ];
     };
 
-  programs.waybar.settings.mainBar.output = lib.mkForce [
-    "!${real.port}"
-    "*"
-  ];
+  programs.waybar.settings = {
+    topBar.output = [
+      "!${real.port}"
+      "!${virtual.bottomName}"
+      "${virtual.topName}"
+    ];
+    bottomBar.output = [
+      "${virtual.bottomName}"
+    ];
+  };
 }
