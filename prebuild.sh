@@ -10,4 +10,4 @@ hosts=$(
     [[ "$(basename "$(dirname "$d")")" == _* ]] || basename "$(dirname "$d")"
   done
 )
-nix flake update --offline $hosts
+nix flake update --no-use-registries --offline $hosts
