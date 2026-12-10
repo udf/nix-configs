@@ -9,6 +9,7 @@
     wol
     e2fsprogs
     psmisc
+    mediainfo
 
     # tui
     nvtop
