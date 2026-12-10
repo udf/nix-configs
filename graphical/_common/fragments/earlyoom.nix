@@ -2,8 +2,8 @@
   services.earlyoom = {
     enable = true;
 
-    freeMemThreshold = 10;
-    freeSwapThreshold = 5;
+    freeMemThreshold = 5;
+    freeSwapThreshold = 10;
 
     extraArgs = [
       "--avoid"
