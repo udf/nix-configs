@@ -21,5 +21,10 @@ let
   );
 in
 {
-  boot.kernelPackages = latestKernelPackage;
+  boot = {
+    kernelPackages = latestKernelPackage;
+    kernelParams = [
+      "zfs.zfs_arc_max=12884901888"
+    ];
+  };
 }
