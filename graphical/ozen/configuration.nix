@@ -22,9 +22,16 @@
     initrd.supportedFilesystems = [ "zfs" ];
     supportedFilesystems = [ "zfs" ];
     zfs = {
-      forceImportRoot = true;
+      forceImportRoot = false;
       requestEncryptionCredentials = true;
     };
+    kernelParams = [
+      "preempt=full"
+      "sysrq_always_enabled=1"
+      "threadirqs"
+      "amdgpu.gpu_recovery=1"
+      "amdgpu.ppfeaturemask=0xffff7fff"
+    ];
   };
 
   networking.hostName = "ozen";

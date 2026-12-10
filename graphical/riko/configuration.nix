@@ -17,6 +17,7 @@
     resumeDevice = "/dev/mapper/vg-swap";
     kernelParams = [
       "preempt=full"
+      "sysrq_always_enabled=1"
       "hibernate_compression_threads=8"
     ];
     kernelPackages = pkgs.linuxPackages_latest;
