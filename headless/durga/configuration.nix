@@ -57,22 +57,20 @@
     dates = "Fri *-*-* 20:00:00";
   };
 
-  systemd.services.nixos-upgrade.serviceConfig = {
-    ExecStartPre = lib.getExe (
-      pkgs.writeShellApplication {
-        runtimeInputs = with pkgs; [
-          git
-          git-crypt
-        ];
-        name = "etc-nixos-flake-update";
-        text = ''
+  systemd.services.nixos-upgrade = {
+    path = with pkgs; [
+      git-crypt
+    ];
+    serviceConfig = {
+      ExecStartPre = lib.getExe (
+        pkgs.writeShellScriptBin "etc-nixos-flake-update" ''
           cd "$(dirname "$(readlink /etc/nixos/flake.nix)")"
           ${lib.getExe' config.nix.package "nix"} flake update --flake "${hostFlakePath}"
-          ${lib.getExe' config.nix.package "nix"} flake update "${config.networking.hostName}"
-        '';
-      }
-    );
-    ExecStartPost = "${config.systemd.package}/bin/shutdown -r +1";
+          ./prebuild.sh
+        ''
+      );
+      ExecStartPost = "${config.systemd.package}/bin/shutdown -r +1";
+    };
   };
 
   security.pam.loginLimits = [
