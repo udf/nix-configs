@@ -14,24 +14,7 @@ let
       unstablePkgs = unstablePkgs;
     }
   );
-  # 7.0.0 upgrade is broken, downgrade until fix is merged: https://github.com/NixOS/nixpkgs/pull/594383
-  xpraPkg = pkgs.xpra.overrideAttrs (
-    _old:
-    let
-      # MARK: pinned version
-      version = "6.5.6";
-    in
-    {
-      version = version;
-      __structuredAttrs = true;
-      src = pkgs.fetchFromGitHub {
-        owner = "Xpra-org";
-        repo = "xpra";
-        tag = "v${version}";
-        hash = "sha256-yp38k2uKDz+3Z/sh2qDY0u9Gp3c32DsWvs9y6QOb1XE=";
-      };
-    }
-  );
+  xpraPkg = unstablePkgs.xpra;
 in
 {
   systemd.services.xpra-nicotine = {
