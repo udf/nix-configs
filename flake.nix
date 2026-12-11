@@ -2,11 +2,10 @@
   description = "Sam's NixOS configurations";
 
   inputs = {
-    # MARK: pinned version
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
     # host inputs
@@ -20,10 +19,10 @@
   outputs =
     inputs:
     let
-      inherit (inputs.nixpkgs) lib;
-      nixpkgs = inputs.nixpkgs;
+      inherit (inputs.nixpkgs-unstable) lib;
       forSystems =
-        systems: function: lib.genAttrs systems (system: function nixpkgs.legacyPackages.${system});
+        systems: function:
+        lib.genAttrs systems (system: function inputs.nixpkgs-unstable.legacyPackages.${system});
       mkConfig =
         {
           hostName,
@@ -32,17 +31,17 @@
         }:
         let
           allInputs = inputs // flake.inputs;
-          pkgs = flake.inputs.nixpkgs;
+          flakeNixpkgs = flake.inputs.nixpkgs;
           home-manager = flake.inputs.home-manager or null;
           extraModules = flake.extraModules or [ ];
           extraHomeManagerModules = flake.extraHomeManagerModules or [ ];
           customUtils = (import ./common/injectable/utils.nix) {
-            lib = pkgs.lib;
+            lib = flakeNixpkgs.lib;
             repoRootPath = ./.;
             repoRealRoot = builtins.readFile ./.root;
           };
         in
-        pkgs.lib.nixosSystem {
+        flakeNixpkgs.lib.nixosSystem {
           system = null;
           specialArgs = allInputs // {
             inputs = allInputs;
@@ -54,7 +53,7 @@
             (./. + "/${hostDir}/configuration.nix")
             {
               nix.nixPath = [
-                "nixpkgs=${pkgs}"
+                "nixpkgs=${flakeNixpkgs}"
               ];
               networking.hostName = hostName;
             }
