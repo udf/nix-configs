@@ -119,6 +119,7 @@ in
           Type = "simple";
           Restart = "always";
           RestartSec = 5;
+          Nice = -10;
         };
       };
     in
