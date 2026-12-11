@@ -1,5 +1,5 @@
 #! /usr/bin/env nix-shell
-#! nix-shell -i bash -p bash git
+#! nix-shell --impure -i bash -p bash git git-crypt
 set -e
 
 REPO_ROOT="$(dirname "$(readlink -f "$0")")"
