@@ -151,12 +151,12 @@ window#waybar {
 
 /* clock */
 #clock {
-  background-color: @overlay0;
+  background-color: @surface1;
 }
 
 /* tray */
 #tray {
-  background-color: mix(@sky, #333, 0.5);
+  background-color: @surface0;
 }
 
 #tray > .needs-attention {
