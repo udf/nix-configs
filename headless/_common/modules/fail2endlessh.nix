@@ -39,14 +39,15 @@ in
       enable = true;
       bantime-increment.enable = true;
       daemonSettings = {
-        DEFAULT = {
+        Definition = {
           dbpurgeage = "99y";
         };
       };
       jails.sshd.settings = {
-        action = "endlessh";
         enabled = true;
-        mode = "aggressive";
+        backend = "systemd";
+        filter = "sshd[mode=aggressive]";
+        action = "endlessh";
       };
     };
 
