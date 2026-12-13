@@ -1,6 +1,6 @@
 { lib, pkgs, ... }:
 let
-  # MARK: pinned vesrion
+  # MARK: pinned version
   z-async = pkgs.fetchFromGitHub {
     owner = "marlonrichert";
     repo = "z-async";
