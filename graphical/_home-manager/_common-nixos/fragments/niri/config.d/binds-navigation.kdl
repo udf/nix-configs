@@ -83,6 +83,8 @@ binds {
 
   Mod+V { center-column; }
   Mod+Shift+V { center-visible-columns; }
+  Mod+bracketleft { align-column-left; }
+  Mod+bracketright { align-column-right; }
 
   // Tabs
   Mod+W { toggle-column-tabbed-display; }

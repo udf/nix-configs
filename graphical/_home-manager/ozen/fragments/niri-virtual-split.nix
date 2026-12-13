@@ -66,6 +66,8 @@ in
           mode "${toString real.w}x${toString real.h}@60.000"
           max-bpc 16
           scale 1
+          screenshot-ui-passthrough
+          hidden-from-switching
         }
 
         ${getVirtualOutputBlocks {
