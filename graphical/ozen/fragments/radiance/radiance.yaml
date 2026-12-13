@@ -38,7 +38,7 @@ x-qwen4-base: &qwen4-base
   ngram-placement: disk
   num-speculative-tokens: 7
   placement: expert_tiered
-  prefix-cache-mib: 1024
+  prefix-cache-mib: 4096
   prefix-cache-save: /state/prefix-cache.save
   prefix-resume: nearest
   reasoning-effort-map: { medium: high, max: xhigh }
