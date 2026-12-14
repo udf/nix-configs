@@ -138,6 +138,7 @@ in
         commonServiceOptions
         {
           Unit.Description = "wl-mirror instance for virtual split lower section";
+          Unit.After = [ "virtual-split-top.service" ];
           Service.ExecStart = getCommand virtual.bottomName;
         }
       ];
