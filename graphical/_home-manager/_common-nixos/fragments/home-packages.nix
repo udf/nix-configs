@@ -3,13 +3,22 @@
 {
   home.packages = with pkgs; [
     # tools
-    hyperfine
+    colordiff
     demucs-rs
-    sshfs
-    wol
     e2fsprogs
-    psmisc
+    evtest
+    gifsicle
+    gifski
+    hdparm
+    hyperfine
+    imagemagick
+    jdupes
     mediainfo
+    psmisc
+    sshfs
+    trash-cli
+    whois
+    wol
 
     # tui
     nvtop
