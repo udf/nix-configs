@@ -6,8 +6,9 @@
 }:
 {
   home-manager.owner = {
-    home.packages = [
-      pkgs.ddcutil
+    home.packages = with pkgs; [
+      ddcutil
+      ddcui
     ];
 
     xdg.desktopEntries =
