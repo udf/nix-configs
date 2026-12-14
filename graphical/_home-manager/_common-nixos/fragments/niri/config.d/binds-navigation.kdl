@@ -84,7 +84,7 @@ binds {
   // Alignment
   Mod+bracketleft { align-window horizontal="left" vertical="center"; }
   Mod+bracketright { align-window horizontal="right" vertical="center"; }
-  Mod+apostrophe { align-window horizontal="center" vertical="center"; }
+  Mod+apostrophe { align-window; }
   Mod+Shift+apostrophe { center-visible-columns; }
 
   // Tabs
