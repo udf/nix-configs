@@ -5,7 +5,7 @@ server:
 
 memory:
   gpu-headroom-mib: 512
-  host-headroom-mib: 8192
+  host-headroom-mib: 2048
   queue-reserve: 1
 
 scheduler:
