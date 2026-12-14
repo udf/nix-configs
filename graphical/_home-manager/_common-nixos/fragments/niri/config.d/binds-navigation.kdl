@@ -81,10 +81,11 @@ binds {
   Mod+Shift+I { consume-or-expel-window-left; }
   Mod+Shift+O { consume-or-expel-window-right; }
 
-  Mod+V { center-column; }
-  Mod+Shift+V { center-visible-columns; }
-  Mod+bracketleft { align-column-left; }
-  Mod+bracketright { align-column-right; }
+  // Alignment
+  Mod+bracketleft { align-window horizontal="left" vertical="center"; }
+  Mod+bracketright { align-window horizontal="right" vertical="center"; }
+  Mod+apostrophe { align-window horizontal="center" vertical="center"; }
+  Mod+Shift+apostrophe { center-visible-columns; }
 
   // Tabs
   Mod+W { toggle-column-tabbed-display; }

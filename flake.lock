@@ -283,11 +283,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797202997,
-        "narHash": "sha256-SzLxR90c7sP2VR+SG3EJdB5fP493HNJa4KcK2ujCuZk=",
+        "lastModified": 1797263991,
+        "narHash": "sha256-ONU2B2sOwLMZ0dfVEBh+ZVPXBKSmxvkPiG/5pklfTqk=",
         "owner": "udf",
         "repo": "niri",
-        "rev": "e5281eac7064f94093b372ef00ba4c90bab8626c",
+        "rev": "97a785d71ce93b045b3318f6822f04ac0219df13",
         "type": "github"
       },
       "original": {
@@ -561,7 +561,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-4ZYzKOBCFRHGP7oXjWKb3700SjqNpsT/dxGJsiQieEY=",
+        "narHash": "sha256-HzGE0Z87dXhXoEh2ncNdIElTQoaaQl04Yy6orRqClzg=",
         "path": "./graphical/ozen",
         "type": "path"
       },
