@@ -1,5 +1,4 @@
 {
-  config,
   pkgs,
   lib,
   ...
@@ -80,7 +79,7 @@ in
     "video=${virtual.top.port}:e"
   ];
 
-  home.owner = {
+  home-manager.owner = { config, ... }: {
 
     custom.niri.extraConfigFiles = [
       (pkgs.writeTextFile {
