@@ -27,6 +27,7 @@ in
       '';
     })
   ];
+
   services.smartd = {
     enable = true;
     autodetect = false;
@@ -58,4 +59,6 @@ in
       }
     ];
   };
+
+  custom.msmtp-gmail.enable = true;
 }
