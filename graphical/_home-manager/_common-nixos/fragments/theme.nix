@@ -2,9 +2,29 @@
   osConfig,
   config,
   pkgs,
+  lib,
   ...
 }:
+let
+  inherit (osConfig.custom.catppuccin) flavor accent;
+  kdeSchemeName = "Catppuccin${lib.toSentenceCase flavor}${lib.toSentenceCase accent}";
+  catppuccinKdePkg = pkgs.catppuccin-kde.override {
+    flavour = [ flavor ];
+    accents = [ accent ];
+  };
+in
 {
+  catppuccin = {
+    kvantum = {
+      enable = true;
+      inherit flavor accent;
+    };
+    qt5ct = {
+      enable = true;
+      inherit flavor accent;
+    };
+  };
+
   home.pointerCursor = {
     enable = true;
     name = "Adwaita";
@@ -23,23 +43,21 @@
       config.gtk.iconTheme.package
       config.gtk.theme.package
       kdePackages.qtstyleplugin-kvantum
+      libsForQt5.qtstyleplugin-kvantum
+      kdePackages.breeze
     ]
     ++ osConfig.custom.icons.iconPackages;
 
   gtk = {
     colorScheme = "dark";
     enable = true;
-    theme =
-      let
-        inherit (osConfig.custom.catppuccin) flavor accent;
-      in
-      {
-        name = "catppuccin-${flavor}-${accent}-standard";
-        package = pkgs.catppuccin-gtk.override {
-          accents = [ accent ];
-          variant = flavor;
-        };
+    theme = {
+      name = "catppuccin-${flavor}-${accent}-standard";
+      package = pkgs.catppuccin-gtk.override {
+        accents = [ accent ];
+        variant = flavor;
       };
+    };
     gtk3 = {
       extraConfig.gtk-application-prefer-dark-theme = true;
     };
@@ -56,6 +74,7 @@
         Appearance = {
           style = "kvantum";
           icon_theme = config.gtk.iconTheme.name;
+          standard_dialogs = "xdgdesktopportal";
         };
         Fonts = {
           # TODO: maybe use Adwaita Sans?
@@ -69,6 +88,38 @@
       platformTheme.name = "qtct";
       style.name = "kvantum";
       qt5ctSettings = qtctSettings;
-      qt6ctSettings = qtctSettings;
+
+      qt6ctSettings = lib.mkMerge [
+        qtctSettings
+        {
+          Appearance = {
+            custom_palette = true;
+            color_scheme_path = config.qt.qt5ctSettings.Appearance.color_scheme_path;
+          };
+        }
+      ];
     };
+
+  xdg.dataFile."color-schemes/${kdeSchemeName}.colors".source =
+    "${catppuccinKdePkg}/share/color-schemes/${kdeSchemeName}.colors";
+
+  # merge colours into ~/.config/kdeglobals
+  home.activation.kdeglobalsColorScheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    kdeglobals="$HOME/.config/kdeglobals"
+    crudini="${lib.getExe pkgs.crudini}";
+
+    if [ -f "$kdeglobals" ]; then
+      "$crudini" --get "$kdeglobals" | while IFS= read -r section; do
+        case "$section" in
+          Colors:*|WM)
+            run "$crudini" --del "$kdeglobals" "$section"
+            ;;
+        esac
+      done
+    fi
+
+    run "$crudini" --set "$kdeglobals" UiSettings ColorScheme "${kdeSchemeName}"
+    run "$crudini" --set "$kdeglobals" General ColorScheme "${kdeSchemeName}"
+    run "$crudini" --merge "$kdeglobals" < "${catppuccinKdePkg}/share/color-schemes/${kdeSchemeName}.colors"
+  '';
 }
