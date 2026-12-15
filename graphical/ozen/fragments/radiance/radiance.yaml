@@ -57,9 +57,9 @@ models:
   qwen4-35b-256k:
     <<: *qwen4-base
     max-model-len: 262144
-    host-pool-mib: 20480
+    host-pool-mib: 15360
 
   qwen4-35b-512k:
     <<: *qwen4-base
     max-model-len: 524288
-    host-pool-mib: 24576
+    host-pool-mib: 20480
