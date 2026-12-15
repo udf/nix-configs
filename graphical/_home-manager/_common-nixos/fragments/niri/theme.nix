@@ -52,7 +52,7 @@ in
             on
             width ${toString layoutMetrics.border}
             active-color "${accentColourHex}"
-            inactive-color "${paletteHex.overlay0}"
+            inactive-color "${paletteHex.surface0}"
             urgent-color "${urgentColour}"
           }
 
