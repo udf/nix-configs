@@ -12,7 +12,14 @@ in
     repositories = {
       "https://github.com/NixOS/nixpkgs" = {
         repoName = "nixpkgs";
-        branches = [ "master" ];
+        branches = [
+          "master"
+          "nixpkgs-unstable"
+          "nixos-unstable"
+          # MARK: pinned version
+          "nixos-26.11-small"
+          "nixos-26.11"
+        ];
       };
       "https://github.com/NixOS/nix.dev" = {
         repoName = "nix-dev";
