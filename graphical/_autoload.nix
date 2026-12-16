@@ -14,5 +14,6 @@ in
     ./_common/fragments
     ./_common/modules
     ./${hostName}/fragments
+    ./${hostName}/modules
   ];
 }

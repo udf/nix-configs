@@ -127,7 +127,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-TRQ66PoW2t9QKSeMU+IMo5GEXo/m9WChTWU877Gk7uM=",
+        "narHash": "sha256-lisKrM2xn867vVLf6COJ4nDEswLN5QxUyLAhszcOy9I=",
         "path": "./headless/durga",
         "type": "path"
       },
@@ -561,7 +561,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-kT1f+H+dzXVr++W7vIlg94QpzvYQnq8eWF3bdLlpTWg=",
+        "narHash": "sha256-HelxLteNkOPpPnrprj8ZzEJaGJGmCi3hKooJoTBP45I=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -597,7 +597,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-Tp1w4Kphw4RaUJ1uLI3ilMp8hErQF/SgU9sNLXVebXM=",
+        "narHash": "sha256-ZSMh+96FcV9wVM8zn4TBUu8oGXPwi23rS/ZvRe8olGY=",
         "path": "./graphical/riko",
         "type": "path"
       },
