@@ -15,6 +15,10 @@
     trustedInterfaces = [ "docker0" ];
   };
 
+  systemd.timers.docker-prune.timerConfig = {
+    OnBootSec = "60min";
+  };
+
   virtualisation = {
     # container name dns resolution is absolutely busted on podman
     # so switch everything to docker
@@ -23,6 +27,14 @@
       storageDriver = "overlay2";
       liveRestore = true;
       extraOptions = "--ip-forward-no-drop";
+      autoPrune = {
+        enable = true;
+        dates = "weekly";
+        flags = [
+          "--all"
+        ];
+        randomizedDelaySec = "45min";
+      };
     };
     arion.backend = "docker";
     oci-containers.backend = "docker";
