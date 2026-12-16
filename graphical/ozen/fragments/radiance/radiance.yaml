@@ -22,14 +22,13 @@ groups:
     exclusive: [qwen4-35b-256k, qwen4-35b-512k]
 
 x-qwen4-base: &qwen4-base
-  model: /models/qwen4-35b-a3b-iq3r-s-v4-df2.rad
+  model: /models/qwen4-35b-a3b-iq3r-s-v4-df2-1215.rad
   tp: 1
   max-num-seqs: 1
   max-num-batched-tokens: 4096
-  checkpoint-dir: /state/checkpoints
   checkpoint-dtype: bf16
   checkpoint-interval: 4096
-  checkpoint-slots: 4
+  checkpoint-slots: 32
   draft-coupling: on
   draft-window: adaptive
   embedding-placement: ram
@@ -42,6 +41,10 @@ x-qwen4-base: &qwen4-base
   prefix-cache-save: /state/prefix-cache.save
   prefix-resume: nearest
   reasoning-effort-map: { medium: high, max: xhigh }
+  reasoning-effort-budgets:
+    low: { min-tokens: 64, max-tokens: 1024 }
+    high: { min-tokens: 512, max-tokens: 8192 }
+    xhigh: { min-tokens: 1024, max-tokens: 16384 }
   state-cache-dtype: f32
   vision-tower-placement: ram
   temp: 1.0
