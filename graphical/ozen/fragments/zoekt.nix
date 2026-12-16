@@ -1,4 +1,12 @@
-{ ... }: {
+{
+  lib,
+  config,
+  ...
+}:
+let
+  frigateVersion = lib.last (lib.splitString ":" config.custom.pinnedVersions.containers.frigate);
+in
+{
   services.zoekt-local = {
     enable = true;
     repositories = {
@@ -48,6 +56,61 @@
       "https://github.com/udf/niri" = {
         repoName = "niri-personal";
         branches = [ "personal" ];
+      };
+
+      # repos referenced via fetchFromGitHub
+      "https://github.com/udf/the-watcher" = {
+        repoName = "the-watcher";
+        branches = [ "master" ];
+      };
+      "https://github.com/udf/bepis_bot" = {
+        repoName = "bepis-bot";
+        branches = [ "master" ];
+      };
+      "https://github.com/udf/mpd-ratings-sync" = {
+        repoName = "mpd-ratings-sync";
+        branches = [ "master" ];
+      };
+
+      "https://github.com/marcelohdez/dim" = {
+        repoName = "dim";
+        branches = [ "master" ];
+      };
+      "https://github.com/marlonrichert/zasync" = {
+        repoName = "zasync";
+        branches = [ "main" ];
+      };
+      "https://github.com/N-R-K/thumbfast" = {
+        repoName = "thumbfast";
+        branches = [
+          "master"
+          "nrk/preview-api"
+        ];
+      };
+      "https://github.com/nicotine-plus/nicotine-plus" = {
+        repoName = "nicotine-plus";
+        branches = [ "master" ];
+      };
+      "https://github.com/jahales/mcp-zoekt" = {
+        repoName = "mcp-zoekt";
+        branches = [ "main" ];
+      };
+      "https://github.com/sourcegraph/zoekt" = {
+        repoName = "zoekt";
+        branches = [ "main" ];
+      };
+
+      # docker containers
+      "https://github.com/blakeblackshear/frigate" = {
+        repoName = "frigate";
+        branches = [
+          "dev"
+          "v${frigateVersion}"
+        ];
+      };
+      "https://codeberg.org/StillDeadcode/radiance.git" = {
+        repoName = "radiance";
+        branches = [ "main" ];
       };
     };
   };
