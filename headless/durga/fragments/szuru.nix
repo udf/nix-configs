@@ -28,6 +28,10 @@ in
     gid = 8008;
   };
 
+  environment.systemPackages = with pkgs; [
+    arion
+  ];
+
   services.watcher-bot.plugins = [ "${../../_common/constants/watcher}/szuru_ip" ];
   systemd.services.watcher-bot = {
     wants = [ "${ipsetCfg.asnDBServiceName}.service" ];
