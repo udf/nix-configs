@@ -2,51 +2,51 @@
   services.zoekt-local = {
     enable = true;
     repositories = {
-      nixpkgs = {
-        url = "https://github.com/NixOS/nixpkgs";
+      "https://github.com/NixOS/nixpkgs" = {
+        repoName = "nixpkgs";
         branches = [ "master" ];
       };
-      nix-dev = {
-        url = "https://github.com/NixOS/nix.dev";
+      "https://github.com/NixOS/nix.dev" = {
+        repoName = "nix-dev";
         branches = [ "master" ];
       };
-      home-manager = {
-        url = "https://github.com/nix-community/home-manager";
+      "https://github.com/nix-community/home-manager" = {
+        repoName = "home-manager";
         branches = [ "master" ];
       };
 
-      lix = {
-        url = "https://github.com/lix-project/lix";
+      "https://github.com/lix-project/lix" = {
+        repoName = "lix";
         branches = [ "main" ];
       };
-      arion = {
-        url = "https://github.com/hercules-ci/arion";
+      "https://github.com/hercules-ci/arion" = {
+        repoName = "arion";
         branches = [ "main" ];
       };
-      nixos-raspberrypi = {
-        url = "https://github.com/nvmd/nixos-raspberrypi";
-        branches = [ "main" ];
-      };
-
-      catppuccin-nix = {
-        url = "https://github.com/catppuccin/nix";
-        branches = [ "main" ];
-      };
-      wayland-pipewire-idle-inhibit = {
-        url = "https://github.com/rafaelrc7/wayland-pipewire-idle-inhibit";
-        branches = [ "master" ];
-      };
-      nix-colorizer = {
-        url = "https://github.com/nutsalhan87/nix-colorizer";
+      "https://github.com/nvmd/nixos-raspberrypi" = {
+        repoName = "nixos-raspberrypi";
         branches = [ "main" ];
       };
 
-      snirid = {
-        url = "https://github.com/udf/snirid";
+      "https://github.com/catppuccin/nix" = {
+        repoName = "catppuccin-nix";
+        branches = [ "main" ];
+      };
+      "https://github.com/rafaelrc7/wayland-pipewire-idle-inhibit" = {
+        repoName = "wayland-pipewire-idle-inhibit";
         branches = [ "master" ];
       };
-      niri-personal = {
-        url = "https://github.com/udf/niri";
+      "https://github.com/nutsalhan87/nix-colorizer" = {
+        repoName = "nix-colorizer";
+        branches = [ "main" ];
+      };
+
+      "https://github.com/udf/snirid" = {
+        repoName = "snirid";
+        branches = [ "master" ];
+      };
+      "https://github.com/udf/niri" = {
+        repoName = "niri-personal";
         branches = [ "personal" ];
       };
     };

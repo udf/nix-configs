@@ -30,14 +30,20 @@ in
       type = lib.types.attrsOf (
         lib.types.submodule {
           options = {
-            url = lib.mkOption {
-              type = lib.types.str;
-              description = "Git repository URL to clone and index.";
-            };
             branches = lib.mkOption {
               type = lib.types.listOf lib.types.str;
               default = [ "HEAD" ];
               description = "List of branches to index (passed to zoekt-git-index's -branches).";
+            };
+            repoName = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "nixpkgs";
+              description = ''
+                Optional name for the bare clone directory under the cache
+                directory. Defaults to a sanitized form of the URL.
+                Must be unique across repositories.
+              '';
             };
           };
         }
@@ -45,13 +51,17 @@ in
       default = { };
       example = lib.literalExpression ''
         {
-          nixpkgs = {
-            url = "https://github.com/NixOS/nixpkgs/";
+          "https://github.com/NixOS/nixpkgs" = {
             branches = [ "nixos-unstable" ];
           };
         }
       '';
-      description = "Declarative map of repositories to clone and index.";
+      description = ''
+        Declarative map of repositories to clone and index, keyed by git URL.
+        Keying by URL makes duplicate indexing of the same repository
+        structurally impossible (zoekt derives shard names from the origin
+        URL, so duplicate URLs would collide on one shard prefix).
+      '';
     };
 
     schedule = lib.mkOption {
@@ -167,7 +177,7 @@ in
           STATE_FILE="$CACHE_DIRECTORY/repositories.json"
 
           if [ -L "$STATE_FILE" ] || ! ${pkgs.diffutils}/bin/cmp -s "${repoConfigJson}" "$STATE_FILE"; then
-            ${pkgs.coreutils}/bin/install --remove-destination -m 0644 "${repoConfigJson}" "$STATE_FILE"
+            ${pkgs.coreutils}/bin/install -m 0644 "${repoConfigJson}" "$STATE_FILE"
           fi
         '';
     };

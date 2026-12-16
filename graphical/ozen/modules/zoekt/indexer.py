@@ -8,6 +8,7 @@ prunes stale repos/shards, fetches each declared bare repo, and re-indexes with 
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -38,8 +39,8 @@ async def run(cmd: list[str], cwd: Path | None = None) -> None:
     )
 
 
-def expected_shard_prefix(url: str) -> str:
-  """Return the URL-encoded prefix zoekt uses to name shards for a repo."""
+def repo_host_path(url: str) -> str:
+  """Normalize a git URL to host/path without .git suffix."""
   parsed = urlparse(url)
   # Handle SCP-style git@github.com:owner/repo.git as well as https://
   if not parsed.scheme and ":" in url and "@" in url.split(":", 1)[0]:
@@ -47,8 +48,12 @@ def expected_shard_prefix(url: str) -> str:
     raw = f"{host}/{path}"
   else:
     raw = f"{parsed.netloc}{parsed.path}"
-  raw = raw.removesuffix(".git").strip("/")
-  return quote(raw, safe="")
+  return raw.removesuffix(".git").strip("/")
+
+
+def expected_shard_prefix(url: str) -> str:
+  """Return the URL-encoded prefix zoekt uses to name shards for a repo."""
+  return quote(repo_host_path(url), safe="")
 
 
 def prune_stale(active_repos: set[str], active_shards: set[str]) -> None:
@@ -75,10 +80,21 @@ def _remove_tree(path: Path) -> None:
   path.unlink(missing_ok=True)
 
 
+def repo_dir_name(url: str, repo_name: str | None = None) -> str:
+  """Clone directory name for a repository URL, or an explicit repoName."""
+  if repo_name:
+    return re.sub(r"[^A-Za-z0-9._-]", "_", repo_name)
+  return re.sub(r"[^A-Za-z0-9._-]", "_", repo_host_path(url))
+
+
 async def sync_and_index(
-  name: str, url: str, branches: list[str], semaphore: asyncio.Semaphore
+  url: str,
+  branches: list[str],
+  repo_name: str | None,
+  semaphore: asyncio.Semaphore,
 ) -> None:
   async with semaphore:
+    name = repo_name or repo_dir_name(url)
     repo_path = REPOS_DIR / f"{name}.git"
     try:
       if not repo_path.is_dir():
@@ -114,18 +130,20 @@ async def main() -> None:
   INDEX_DIR.mkdir(parents=True, exist_ok=True)
 
   config_file = CACHE_DIR / "repositories.json"
+  # Map of git URL => {branches: [...], repoName?: str}; keys are URLs, so
+  # duplicates are impossible and shard prefixes derive from the key itself.
   repositories = json.loads(config_file.read_text())
-  active_repos = set(repositories)
-  # Shards are named from the URL-encoded repo URL, not the map key.
-  active_shards = {expected_shard_prefix(repo["url"]) for repo in repositories.values()}
+  active_repos = {repo_dir_name(url, repo.get("repoName")) for url, repo in repositories.items()}
+  # Shards are named from the URL-encoded repo URL (the map key).
+  active_shards = {expected_shard_prefix(url) for url in repositories}
 
   prune_stale(active_repos, active_shards)
 
   semaphore = asyncio.Semaphore(MAX_CONCURRENCY)
   await asyncio.gather(
     *(
-      sync_and_index(name, repo["url"], repo.get("branches", ["HEAD"]), semaphore)
-      for name, repo in repositories.items()
+      sync_and_index(url, repo.get("branches", ["HEAD"]), repo.get("repoName"), semaphore)
+      for url, repo in repositories.items()
     )
   )
 
