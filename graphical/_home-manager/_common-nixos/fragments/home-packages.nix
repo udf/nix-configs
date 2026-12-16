@@ -19,6 +19,9 @@
     trash-cli
     whois
     wol
+    edir
+    binwalk
+    cloc
 
     # tui
     nvtop
