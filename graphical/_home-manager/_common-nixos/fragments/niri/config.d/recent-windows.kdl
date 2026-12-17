@@ -15,9 +15,9 @@ recent-windows {
   }
 
   binds {
-    Alt+Tab { next-window scope="workspace"; }
-    Alt+Shift+Tab { previous-window scope="workspace"; }
+    Alt+Tab { next-window scope="all"; }
+    Alt+Shift+Tab { previous-window scope="all"; }
     Mod+Tab { next-window scope="output"; }
-    Mod+Shift+Tab { previous-window scope="all"; }
+    Mod+Shift+Tab { previous-window scope="output"; }
   }
 }
