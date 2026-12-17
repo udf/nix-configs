@@ -1,0 +1,47 @@
+diff --git a/src/config.ts b/src/config.ts
+--- a/src/config.ts
++++ b/src/config.ts
+@@ -97,5 +97,22 @@
+     throw new Error('Zoekt URL is required. Use --url flag or ZOEKT_URL environment variable.');
+   }
+ 
++  // Support credentials embedded in the URL (https://user:pass@host).
++  // Node's fetch() refuses URLs with userinfo, so move them into an
++  // Authorization header that client.ts injects into every request.
++  try {
++    const u = new URL(config.zoektUrl);
++    if (u.username || u.password) {
++      const creds = `${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`;
++      process.env['ZOEKT_AUTH_HEADER'] =
++        'Authorization: Basic ' + Buffer.from(creds).toString('base64');
++      u.username = '';
++      u.password = '';
++      config.zoektUrl = u.toString();
++    }
++  } catch {
++    /* not a URL; pass through */
++  }
++
+   return config as McpServerConfig;
+ }
+diff --git a/src/zoekt/client.ts b/src/zoekt/client.ts
+--- a/src/zoekt/client.ts
++++ b/src/zoekt/client.ts
+@@ -274,8 +274,16 @@
+         method: options?.method ?? 'GET',
+         signal: controller.signal,
+       };
++      const authHeader = process.env['ZOEKT_AUTH_HEADER'];
++      if (authHeader) {
++        const idx = authHeader.indexOf(':');
++        fetchOptions.headers = {
++          ...fetchOptions.headers,
++          [authHeader.slice(0, idx).trim()]: authHeader.slice(idx + 1).trim(),
++        };
++      }
+       if (options?.headers) {
+-        fetchOptions.headers = options.headers;
++        fetchOptions.headers = { ...fetchOptions.headers, ...options.headers };
+       }
+       if (options?.body) {
+         fetchOptions.body = options.body;

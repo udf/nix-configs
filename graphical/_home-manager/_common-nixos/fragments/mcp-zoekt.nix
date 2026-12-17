@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  mcp-zoekt = pkgs.callPackage ../packages/mcp-zoekt.nix { };
+  mcp-zoekt = pkgs.callPackage ../packages/mcp-zoekt { };
 in
 {
   home.packages = [

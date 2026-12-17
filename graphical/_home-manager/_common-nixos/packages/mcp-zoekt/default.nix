@@ -20,6 +20,15 @@ buildNpmPackage rec {
 
   npmDepsHash = "sha256-WQ+TiqG3ko8azoaxTL8bFLU6oIiBaDtZEu+xV5XbSI4=";
 
+  # See auth-header.patch for details on the Authorization header support.
+  patches = [ ./auth-header.patch ];
+  # Upstream sources use CRLF line endings; --binary prevents GNU patch
+  # from stripping trailing CRs from the patch (which breaks matching).
+  patchFlags = [
+    "-p1"
+    "--binary"
+  ];
+
   meta = {
     description = "MCP server for Zoekt code search";
     homepage = "https://github.com/jahales/mcp-zoekt";
