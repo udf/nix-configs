@@ -12,6 +12,7 @@ in
     enable = true;
     listenAddress = "127.0.0.1:6070";
     repositories = {
+      # core
       "https://github.com/NixOS/nixpkgs" = {
         repoName = "nixpkgs";
         branches = [
@@ -31,20 +32,28 @@ in
         repoName = "home-manager";
         branches = [ "master" ];
       };
-
       "https://github.com/lix-project/lix" = {
         repoName = "lix";
         branches = [ "main" ];
       };
+      "https://github.com/Mic92/sops-nix.git" = {
+        repoName = "sops-nix";
+        branches = [ "master" ];
+      };
+
+      # host specific
+      # durga
       "https://github.com/hercules-ci/arion" = {
         repoName = "arion";
         branches = [ "main" ];
       };
+      # ananke
       "https://github.com/nvmd/nixos-raspberrypi" = {
         repoName = "nixos-raspberrypi";
         branches = [ "main" ];
       };
 
+      # graphical
       "https://github.com/catppuccin/nix" = {
         repoName = "catppuccin-nix";
         branches = [ "main" ];
