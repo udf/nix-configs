@@ -168,8 +168,3 @@ alias mv="mv -i"
 alias df='df -h'
 # show sizes in MB
 alias free='free -m'
-
-# shorthands
-alias gitc='git commit'
-alias gitd='git diff'
-alias gitds='git diff --stat'
