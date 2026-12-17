@@ -184,7 +184,6 @@ in
 
     systemd.paths.zoekt-indexer = {
       description = "Watch Zoekt repository config for changes";
-      after = [ "zoekt-config-sync.service" ];
       wantedBy = [ "multi-user.target" ];
       pathConfig = {
         PathModified = "%C/zoekt/repositories.json";
