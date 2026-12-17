@@ -11,6 +11,7 @@ import os
 import re
 import sys
 from pathlib import Path
+import shutil
 from urllib.parse import quote, urlparse
 
 MAX_CONCURRENCY = 2
@@ -62,7 +63,7 @@ def prune_stale(active_repos: set[str], active_shards: set[str]) -> None:
     repo_name = repo_dir.name[:-len(".git")]
     if repo_name not in active_repos:
       log("5", f"Removing stale repository {repo_name}")
-      _remove_tree(repo_dir)
+      shutil.rmtree(repo_dir)
 
   for shard in INDEX_DIR.glob("*.zoekt"):
     # zoekt names shards <prefix>_v<N>.zoekt; strip the version suffix.
@@ -71,13 +72,6 @@ def prune_stale(active_repos: set[str], active_shards: set[str]) -> None:
     if shard_prefix not in active_shards:
       log("5", f"Removing stale shard {shard.name}")
       shard.unlink(missing_ok=True)
-
-
-def _remove_tree(path: Path) -> None:
-  if path.is_dir() and not path.is_symlink():
-    for child in path.iterdir():
-      _remove_tree(child)
-  path.unlink(missing_ok=True)
 
 
 def repo_dir_name(url: str, repo_name: str | None = None) -> str:
