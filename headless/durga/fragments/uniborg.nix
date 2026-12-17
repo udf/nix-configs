@@ -1,9 +1,5 @@
 { pkgs, ... }:
 {
-  imports = [
-    ../modules/uniborg.nix
-  ];
-
   services.uniborg = {
     enable = true;
     users = {

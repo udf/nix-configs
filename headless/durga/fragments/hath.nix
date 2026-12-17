@@ -3,10 +3,6 @@ let
   port = 6969;
 in
 {
-  imports = [
-    ../modules/hath.nix
-  ];
-
   services.watcher-bot.plugins = [ "${../../_common/constants/watcher}/hath_dl_done" ];
 
   users.groups.syncthing.members = [ "hath" ];

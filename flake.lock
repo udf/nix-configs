@@ -11,7 +11,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-zXk7fk0fHV1nvC5CDE184+FzpPbwCEU5DJCYDmNK0lk=",
+        "narHash": "sha256-7VUrkx/+sYBBGRfiQBwUymk5hkT1j9ekpqIcIuRCqw4=",
         "path": "./headless/ananke",
         "type": "path"
       },
@@ -127,7 +127,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-7IaIvv4DQfmR4vUtjdmmsjjUzJRx1QG5q2zkFjcsgAs=",
+        "narHash": "sha256-yHC0mxn1QYKEZ99hv6Yl3wer/PcbUbmtsRG1lQl1wrY=",
         "path": "./headless/durga",
         "type": "path"
       },
@@ -576,7 +576,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-HtO3aKCGfEGfN+UDjywWaiDa1IqHRXh6NlznFsEwv90=",
+        "narHash": "sha256-XctYH4KrLaZ4fMhiVQyw5fJ/UBcdoLDbXuOCbCZeVhs=",
         "path": "./headless/phanes",
         "type": "path"
       },
