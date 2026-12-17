@@ -9,7 +9,7 @@
   nix = {
     settings = {
       trusted-users = [ "rbuild" ];
-      secret-key-files = [ "/var/secrets/nix/cache-priv-key.pem" ];
+      secret-key-files = [ "/var/lib/secrets/nix/cache-priv-key.pem" ];
     };
   };
 }
