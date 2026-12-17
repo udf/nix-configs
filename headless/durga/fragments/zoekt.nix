@@ -39,6 +39,14 @@ in
         repoName = "sops-nix";
         branches = [ "master" ];
       };
+      "https://github.com/getsops/sops.git" = {
+        repoName = "sops";
+        branches = [ "main" ];
+      };
+      "https://github.com/getsops/docs.git" = {
+        repoName = "docs";
+        branches = [ "main" ];
+      };
 
       # host specific
       # durga
