@@ -26,6 +26,8 @@
       SOUND_POWER_SAVE_ON_AC = 0;
       SOUND_POWER_SAVE_ON_BAL = 0;
       SOUND_POWER_SAVE_ON_SAV = 0;
+
+      WOL_DISABLE = "N";
     };
   };
 }
