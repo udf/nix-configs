@@ -11,6 +11,8 @@
     ../_autoload.nix
   ];
 
+  custom.sops.secretDir = ./secrets;
+
   boot.tmp.cleanOnBoot = true;
 
   zramSwap = {

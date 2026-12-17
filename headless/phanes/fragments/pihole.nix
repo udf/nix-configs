@@ -2,7 +2,16 @@
   config,
   ...
 }:
+let
+  secretsDir = config.custom.sops.secretDir;
+in
 {
+  sops.secrets."pihole-nebula-sync-env" = {
+    format = "binary";
+    sopsFile = "${secretsDir}/pihole-nebula-sync-env";
+    restartUnits = [ "podman-nebula-sync.service" ];
+  };
+
   services.pihole-container = {
     enable = true;
     serverIP = "192.168.0.5";
@@ -12,7 +21,7 @@
 
   virtualisation.oci-containers.containers.nebula-sync = {
     image = config.custom.pinnedVersions.containers.nebula-sync;
-    environmentFiles = [ "/var/lib/secrets/pihole/nebula-sync.env" ];
+    environmentFiles = [ config.sops.secrets."pihole-nebula-sync-env".path ];
     environment = {
       FULL_SYNC = "true";
       RUN_GRAVITY = "true";

@@ -1,10 +1,11 @@
 {
+  config,
   lib,
   pkgs,
   ...
 }:
 let
-  private = (import ../../_common/constants/private.nix).ananke;
+  secretsDir = config.custom.sops.secretDir;
   states = [
     "ONLINE"
     "ONBATT"
@@ -19,6 +20,15 @@ let
   ];
 in
 {
+  sops.secrets."upsd-password" = {
+    format = "binary";
+    sopsFile = "${secretsDir}/upsd-password";
+    restartUnits = [
+      "upsd.service"
+      "upsmon.service"
+    ];
+  };
+
   services.udev.extraRules =
     let
       systemctl = "${lib.getExe' pkgs.systemd "systemctl"}";
@@ -47,8 +57,6 @@ in
       rm -f -v /var/lib/nut/*.pid
     '';
   };
-
-  environment.etc."nut/sam.passwd".source = pkgs.writeText "sam.passwd" "${private.upsd.pw}";
 
   users.groups.nutmon = {
     gid = 69;
@@ -80,7 +88,7 @@ in
     ];
 
     users.sam = {
-      passwordFile = "/etc/nut/sam.passwd";
+      passwordFile = config.sops.secrets."upsd-password".path;
       instcmds = [ "ALL" ];
       actions = [ "SET" ];
     };
@@ -88,7 +96,7 @@ in
     upsmon = {
       monitor."mecer-vesta-3k@localhost" = {
         user = "sam";
-        passwordFile = "/etc/nut/sam.passwd";
+        passwordFile = config.sops.secrets."upsd-password".path;
       };
       settings = {
         MINSUPPLIES = 1;
@@ -111,12 +119,13 @@ in
   environment.etc."nut/notify.sh".source = pkgs.writeScript "notify.sh" ''
     #!${pkgs.bash}/bin/bash
     echo $NOTIFYTYPE on $1 | ${pkgs.systemd}/bin/systemd-cat -p warning -t upsmon-notify
+    pw="$(${pkgs.coreutils}/bin/cat ${config.sops.secrets."upsd-password".path})"
     if [ "$NOTIFYTYPE" == "ONBATT" ]; then
       sleep 5
-      ${pkgs.nut}/bin/upscmd -u sam -p '${private.upsd.pw}' $1 beeper.toggle
+      ${pkgs.nut}/bin/upscmd -u sam -p "$pw" $1 beeper.toggle
     fi
     if [ "$NOTIFYTYPE" == "LOWBATT" ]; then
-      ${pkgs.nut}/bin/upscmd -u sam -p '${private.upsd.pw}' $1 shutdown.return
+      ${pkgs.nut}/bin/upscmd -u sam -p "$pw" $1 shutdown.return
     fi
   '';
 }

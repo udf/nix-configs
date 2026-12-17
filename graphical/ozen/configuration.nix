@@ -9,6 +9,8 @@
     ../_autoload.nix
   ];
 
+  custom.sops.secretDir = ./secrets;
+
   boot = {
     loader = {
       grub = {

@@ -10,6 +10,8 @@
     ../_autoload.nix
   ];
 
+  custom.sops.secretDir = ./secrets;
+
   services.zfs.trim.enable = true;
 
   powerManagement.cpuFreqGovernor = "ondemand";

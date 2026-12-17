@@ -22,6 +22,7 @@
     edir
     binwalk
     cloc
+    sops
 
     # tui
     nvtop

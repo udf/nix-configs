@@ -4,13 +4,12 @@
   ...
 }:
 
-let
-  private = (import ../_common/constants/private.nix).ananke;
-in
 {
   imports = [
     ../_autoload.nix
   ];
+
+  custom.sops.secretDir = ./secrets;
 
   nixpkgs.hostPlatform = lib.mkDefault "aarch64-linux";
   custom.rpi-remote-build-durga.enable = true;
@@ -78,16 +77,6 @@ in
         prefixLength = 24;
       }
     ];
-    interfaces.eth0.ipv6.addresses = [
-      {
-        address = private.publicIPv6;
-        prefixLength = 64;
-      }
-    ];
-    defaultGateway6 = {
-      address = "fe80::76ac:b9ff:fe54:4f1";
-      interface = "eth0";
-    };
     firewall.allowedTCPPorts = [ 3493 ];
     dhcpcd.enable = false;
   };

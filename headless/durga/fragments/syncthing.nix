@@ -1,8 +1,16 @@
+{ config, ... }:
+let
+  secretsDir = config.custom.sops.secretDir;
+in
 {
-  ...
-}:
+  sops.secrets."nginx-syncthing-pw" = {
+    format = "binary";
+    sopsFile = "${secretsDir}/nginx-syncthing-pw";
+    owner = "nginx";
+  };
 
-{
+  systemd.services.nginx.restartTriggers = [ config.sops.secrets."nginx-syncthing-pw".path ];
+
   services.syncthing = {
     enable = true;
     user = "syncthing";
@@ -15,8 +23,9 @@
     "syncthing" = {
       port = 8384;
       authMessage = "What are you doing in my swamp?!";
+      authSopsFile = "${config.custom.sops.secretDir}/nginx-auth/syncthing";
       extraConfig = ''
-        include /var/lib/secrets/nginx-syncthing-pw.conf;
+        include ${config.sops.secrets."nginx-syncthing-pw".path};
       '';
     };
   };

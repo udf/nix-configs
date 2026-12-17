@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -7,8 +8,28 @@ let
   defaultServerHost = "donut.withsam.org";
   serverHost = "durga.withsam.org";
   util = (import ../../_common/helpers/nginx-util.nix) { inherit lib pkgs; };
+  secretsDir = config.custom.sops.secretDir;
 in
 {
+  sops.secrets."ovh-api-key" = {
+    format = "binary";
+    sopsFile = "${secretsDir}/ovh-api-key";
+  };
+
+  sops.secrets."nginx-auth-music" = {
+    format = "binary";
+    sopsFile = "${secretsDir}/nginx-auth/music";
+    owner = "nginx";
+    restartUnits = [ "nginx.service" ];
+  };
+
+  sops.secrets."nginx-auth-files" = {
+    format = "binary";
+    sopsFile = "${secretsDir}/nginx-auth/files";
+    owner = "nginx";
+    restartUnits = [ "nginx.service" ];
+  };
+
   custom.ipset-block.exceptPorts = [ 443 ];
 
   services.nginx.additionalModules = [ pkgs.nginxModules.dav ];
@@ -25,7 +46,7 @@ in
       "${defaultServerHost}" = {
         email = "tabhooked@gmail.com";
         dnsProvider = "ovh";
-        environmentFile = "/var/lib/secrets/ovh.certs.secret";
+        environmentFile = config.sops.secrets."ovh-api-key".path;
       };
       "${serverHost}" = {
         email = "tabhooked@gmail.com";
@@ -35,7 +56,7 @@ in
           "music.withsam.org"
         ];
         dnsProvider = "ovh";
-        environmentFile = "/var/lib/secrets/ovh.certs.secret";
+        environmentFile = config.sops.secrets."ovh-api-key".path;
       };
     };
   };
@@ -58,7 +79,7 @@ in
           ${util.denyWriteMethods}
           autoindex on;
           auth_basic "Keep trying";
-          auth_basic_user_file /var/lib/secrets/nginx/auth/files.htpasswd;
+          auth_basic_user_file ${config.sops.secrets."nginx-auth-files".path};
         '';
       };
     };
@@ -73,7 +94,7 @@ in
           ${util.denyWriteMethods}
           autoindex on;
           auth_basic "An otter in my water?";
-          auth_basic_user_file /var/lib/secrets/nginx/auth/music.htpasswd;
+          auth_basic_user_file ${config.sops.secrets."nginx-auth-music".path};
         '';
       };
     };

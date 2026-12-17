@@ -11,9 +11,19 @@ in
 {
   options.custom.msmtp-gmail = {
     enable = mkEnableOption "Enable msmtp using gmail";
+
+    sopsFile = mkOption {
+      type = types.path;
+      description = "Path to the sops-encrypted gmail app password file";
+    };
   };
 
   config = mkIf cfg.enable {
+    sops.secrets."gmail-pw" = {
+      format = "binary";
+      sopsFile = cfg.sopsFile;
+    };
+
     environment.etc."aliases" = {
       text = ''
         root: tabhooked@gmail.com
@@ -33,9 +43,11 @@ in
           port = 587;
           user = "swiftyswindler";
           from = "swiftyswindler@gmail.com";
-          passwordeval = "${pkgs.coreutils}/bin/cat /var/lib/secrets/gmail-pw.txt";
+          passwordeval = "${pkgs.coreutils}/bin/cat ${config.sops.secrets."gmail-pw".path}";
         };
       };
     };
+
+    systemd.services.sendmail.restartTriggers = [ config.sops.secrets."gmail-pw".path ];
   };
 }

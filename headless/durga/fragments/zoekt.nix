@@ -7,7 +7,6 @@ let
   frigateVersion = lib.last (lib.splitString ":" config.custom.pinnedVersions.containers.frigate);
 in
 {
-
   services.zoekt-local = {
     enable = true;
     listenAddress = "127.0.0.1:6070";
@@ -137,6 +136,7 @@ in
     "zoekt" = {
       port = 6070;
       authMessage = "The slopmachine provides, and you must answer in kind";
+      authSopsFile = "${config.custom.sops.secretDir}/nginx-auth/zoekt";
     };
   };
 }

@@ -11,7 +11,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-7VUrkx/+sYBBGRfiQBwUymk5hkT1j9ekpqIcIuRCqw4=",
+        "narHash": "sha256-q4z35qskAHXpjJKd6m9yF7PCszhxC0K0p1YbTwJTkvk=",
         "path": "./headless/ananke",
         "type": "path"
       },
@@ -127,7 +127,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-yHC0mxn1QYKEZ99hv6Yl3wer/PcbUbmtsRG1lQl1wrY=",
+        "narHash": "sha256-PNfQckPuZVPhB6le1C1mP2ctSZf8nCYg6o+Zo820NKs=",
         "path": "./headless/durga",
         "type": "path"
       },
@@ -561,7 +561,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-ybeRI4o70bnQJEBY98PFmr3IjOSgrQ5BsGKiWICclpU=",
+        "narHash": "sha256-r5M2EtH5C6n89TRJBb8sXHWpdmQq2nXRmz7kNuzSLfM=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -576,7 +576,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-XctYH4KrLaZ4fMhiVQyw5fJ/UBcdoLDbXuOCbCZeVhs=",
+        "narHash": "sha256-Q0odl7XNM1C2KtXhUujF/fNtpijZbwLdhno1RzPwXgc=",
         "path": "./headless/phanes",
         "type": "path"
       },
@@ -614,7 +614,8 @@
         "nixpkgs-unstable": "nixpkgs-unstable",
         "ozen": "ozen",
         "phanes": "phanes",
-        "riko": "riko"
+        "riko": "riko",
+        "sops-nix": "sops-nix"
       }
     },
     "snirid": {
@@ -657,6 +658,26 @@
       "original": {
         "type": "git",
         "url": "file:///home/sam/proj/p/snirid"
+      }
+    },
+    "sops-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796436265,
+        "narHash": "sha256-FvrkC+tXHYwaAMUzBfKDwbQIvxBHfwhRmUEOt8Tr8gc=",
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "rev": "c60841d57ffe90c58b845298e873b63cca15afdd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "type": "github"
       }
     },
     "stringifybot": {

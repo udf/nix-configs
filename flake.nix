@@ -7,6 +7,10 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
 
     # host inputs
     ananke.url = "path:./headless/ananke";
@@ -58,6 +62,7 @@
               networking.hostName = hostName;
             }
             inputs.nix-index-database.nixosModules.default
+            inputs.sops-nix.nixosModules.sops
           ]
           ++ extraModules
           ++ lib.optionals (home-manager != null) [

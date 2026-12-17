@@ -71,6 +71,7 @@ in
     "flexget" = {
       port = port;
       authMessage = "TO SHOW YOU THE POWER OF FLEXGET, I SAWED THIS WEBSITE IN HALF!";
+      authSopsFile = "${config.custom.sops.secretDir}/nginx-auth/flexget";
     };
   };
 }

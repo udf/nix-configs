@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -6,8 +7,16 @@
 let
   serverHost = (import ../../_common/constants/private.nix).homeHostname;
   util = (import ../../_common/helpers/nginx-util.nix) { inherit lib pkgs; };
+  secretsDir = config.custom.sops.secretDir;
 in
 {
+  sops.secrets."nginx-auth-music" = {
+    format = "binary";
+    sopsFile = "${secretsDir}/nginx-auth/music";
+    owner = "nginx";
+    restartUnits = [ "nginx.service" ];
+  };
+
   services.nginx.additionalModules = [ pkgs.nginxModules.dav ];
 
   services.nginx.virtualHosts = {
@@ -23,7 +32,7 @@ in
         "~ /$".extraConfig = ''
           autoindex on;
           auth_basic "Welcome to the sam zone";
-          auth_basic_user_file /var/lib/secrets/nginx/auth/music.htpasswd;
+          auth_basic_user_file ${config.sops.secrets."nginx-auth-music".path};
         '';
       };
     };

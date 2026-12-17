@@ -5,8 +5,14 @@ let
   userName = "radiance";
   groupName = "radiance";
   configPath = ./radiance.yaml;
+  secretsDir = config.custom.sops.secretDir;
 in
 {
+  sops.secrets."radiance-env" = {
+    format = "binary";
+    sopsFile = "${secretsDir}/radiance-env";
+  };
+
   users = {
     users = {
       ${userName} = {
@@ -29,6 +35,7 @@ in
       "local-fs.target"
     ];
     wants = [ "systemd-tmpfiles-setup.service" ];
+    restartTriggers = [ config.sops.secrets."radiance-env".path ];
     unitConfig = {
       RequiresMountsFor = [
         "/downloads/models"
@@ -55,7 +62,7 @@ in
       user = "${toString uid}:${toString gid}";
 
       environmentFiles = [
-        "/var/lib/secrets/radiance.env"
+        config.sops.secrets."radiance-env".path
       ];
 
       cmd = [

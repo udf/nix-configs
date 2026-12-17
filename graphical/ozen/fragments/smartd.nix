@@ -60,5 +60,8 @@ in
     ];
   };
 
-  custom.msmtp-gmail.enable = true;
+  custom.msmtp-gmail = {
+    enable = true;
+    sopsFile = "${config.custom.sops.secretDir}/gmail-pw";
+  };
 }

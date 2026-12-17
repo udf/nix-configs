@@ -74,6 +74,7 @@ in
     "suwayomi" = {
       port = PORT;
       authMessage = "*notices ur bulge* OwO, what's this?";
+      authSopsFile = "${config.custom.sops.secretDir}/nginx-auth/suwayomi";
       extraConfig = ''
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;

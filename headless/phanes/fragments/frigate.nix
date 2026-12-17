@@ -49,6 +49,7 @@
       port = 8971;
       useAuthCookie = true;
       authMessage = "The eye is watching us.";
+      authSopsFile = "${config.custom.sops.secretDir}/nginx-auth/frigate";
       extraConfig = ''
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;

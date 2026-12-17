@@ -56,6 +56,15 @@ let
           default = false;
           type = types.bool;
         };
+        # path to the sops-encrypted htpasswd file for this path's basic
+        # auth; consuming fragments pass in the full path, typically
+        # "${config.custom.sops.secretDir}/nginx-auth/${name}".
+        # Required when useAuth is true.
+        authSopsFile = mkOption {
+          type = types.nullOr types.path;
+          default = null;
+          description = "Path to the sops-encrypted htpasswd file for basic auth";
+        };
       };
     };
   authCookieName = "nginx_auth";
@@ -85,6 +94,18 @@ in
   };
 
   config = mkIf proxyCfg.enable {
+    # basic-auth files for proxied paths. Only declared for paths that
+    # actually use auth and pass in an authSopsFile.
+    sops.secrets = mapAttrs' (path: opts: {
+      name = "nginx-auth-${path}";
+      value = {
+        format = "binary";
+        sopsFile = opts.authSopsFile;
+        owner = "nginx";
+        restartUnits = [ "nginx.service" ];
+      };
+    }) (filterAttrs (_: opts: opts.useAuth && opts.authSopsFile != null) proxyCfg.paths);
+
     networking.firewall.allowedTCPPorts = [
       80
       443
@@ -179,7 +200,7 @@ in
             locations."@default".extraConfig = ''
               ${optionalString opts.useAuth ''
                 auth_basic "${opts.authMessage}";
-                auth_basic_user_file /var/lib/secrets/nginx/auth/${path}.htpasswd;
+                auth_basic_user_file ${config.sops.secrets."nginx-auth-${path}".path};
               ''}
 
               ${optionalString (opts.useAuth && opts.useAuthCookie) ''
