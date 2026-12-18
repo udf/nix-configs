@@ -17,14 +17,19 @@
     export NIX_CONFIG
     export XDG_CACHE_HOME="/tmp/scratch/cache"
 
+    uid=$(id -u)
     exec "$bwrap_bin" \
       --ro-bind / / \
-      --bind /tmp /tmp \
+      --perms 0700 --tmpfs "/run/user/$uid" \
+      --setenv XDG_RUNTIME_DIR "/run/user/$uid" \
+      --bind-try "/run/user/$uid/systemd" "/run/user/$uid/systemd" \
+      --bind-try "/run/user/$uid/bus" "/run/user/$uid/bus" \
+      --bind-try /nix/var/nix/daemon-socket /nix/var/nix/daemon-socket \
+      --tmpfs /tmp \
       --bind "$PWD" "$PWD" \
       --dev /dev \
       --proc /proc \
       --tmpfs "$HOME/.ssh" \
-      --tmpfs "/tmp/scratch" \
       --unshare-user --unshare-pid --unshare-uts --unshare-ipc \
       --die-with-parent -- "$@"
   '';
