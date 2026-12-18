@@ -62,13 +62,27 @@ in
       };
     };
 
+    systemd.user.timers.uv-sync = {
+      Unit.Description = "Daily uv Python and tool sync";
+      Timer = {
+        OnCalendar = "daily";
+        RandomizedDelaySec = "20min";
+        AccuracySec = "1s";
+        Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
+      Timer.Service = [
+        "uv-python.service"
+        "uv-tool.service"
+      ];
+    };
+
     systemd.user.services.uv-python = {
       Unit = {
         Description = "Manage uv-managed Python installations";
         After = [ "network-online.target" ];
         Wants = [ "network-online.target" ];
       };
-      Install.WantedBy = [ "default.target" ];
       Service = {
         Type = "oneshot";
         Environment = [
@@ -97,10 +111,7 @@ in
           "network-online.target"
           "uv-python.service"
         ];
-        Wants = [ "network-online.target" ];
-        Requires = [ "uv-python.service" ];
       };
-      Install.WantedBy = [ "default.target" ];
       Service = {
         Type = "oneshot";
         Environment = [
