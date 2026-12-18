@@ -57,6 +57,10 @@ function do_prompt() {
   echo -n '%B%F{magenta}'
   (( $two_line )) && echo -n '┌'
  
+  if [[ -n "$ZSH_EXTRA_PROMPT" ]]; then
+    echo -n "$ZSH_EXTRA_PROMPT"
+  fi
+
   if [[ -n "$IN_NIX_SHELL" ]]; then
     local nix_color="cyan"
     local nix_icon="◇"
