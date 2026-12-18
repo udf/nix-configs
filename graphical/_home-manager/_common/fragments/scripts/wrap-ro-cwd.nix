@@ -88,6 +88,7 @@ in
       --setenv DBUS_SESSION_BUS_ADDRESS "unix:path=/run/user/$uid/bus" \
       --setenv PATH "${systemdBusWrapper}/bin:$PATH" \
       --setenv ZSH_EXTRA_PROMPT "%B%F{yellow}[%bbwrap-ro%B]" \
+      --setenv ZSH_SHOW_PROMPT_SEQ "1" \
       --setenv HISTFILE "/tmp/zsh_history" \
       --unsetenv XDG_SESSION_ID \
       --unsetenv XDG_SEAT \

@@ -52,10 +52,19 @@ setopt EXTENDEDGLOB
 setopt NOTIFY
 
 # prompt
+typeset -gi _prompt_seq=0
+_increment_prompt_seq() { (( _prompt_seq++ )) }
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _increment_prompt_seq
+
 function do_prompt() {
   two_line=$(( ${#$(print -P '%~')} + 50 >= $COLUMNS ))
   echo -n '%B%F{magenta}'
   (( $two_line )) && echo -n '┌'
+
+  if (( $+ZSH_SHOW_PROMPT_SEQ )); then
+    echo -n "%B%F{blue}[%b${_prompt_seq}%B]%f"
+  fi
  
   if [[ -n "$ZSH_EXTRA_PROMPT" ]]; then
     echo -n "$ZSH_EXTRA_PROMPT"
