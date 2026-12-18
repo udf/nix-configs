@@ -74,7 +74,6 @@ in
         Appearance = {
           style = "kvantum";
           icon_theme = config.gtk.iconTheme.name;
-          standard_dialogs = "xdgdesktopportal";
         };
         Fonts = {
           # TODO: maybe use Adwaita Sans?
