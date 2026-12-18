@@ -10,19 +10,14 @@
     config = {
       common = {
         default = [
-          "gtk"
           "kde"
+          "gtk"
         ];
-        "org.freedesktop.impl.portal.FileChooser" = [ "kde" ];
       };
       niri = {
-        default = [
-          "gnome"
-          "gtk"
-        ];
+        default = [ "kde" ];
         "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
         "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
-        "org.freedesktop.impl.portal.FileChooser" = [ "kde" ];
       };
     };
   };
