@@ -31,6 +31,11 @@ in
 
     uid=$(id -u)
     proxy_dir=$(${lib.getExe' pkgs.coreutils "mktemp"} -d)
+
+    # per-user scratch dir inside the real /tmp
+    persist_tmp="/tmp/ro-cwd-$uid"
+    ${lib.getExe' pkgs.coreutils "install"} -d -m 0700 "$persist_tmp"
+
     ready_fd=""
 
     cleanup() {
@@ -75,7 +80,7 @@ in
       --setenv ZSH_EXTRA_PROMPT "%B%F{yellow}[%bbwrap-ro%B]" \
       --bind "$proxy_dir/bus" "/run/user/$uid/bus" \
       --bind-try /nix/var/nix/daemon-socket /nix/var/nix/daemon-socket \
-      --tmpfs /tmp \
+      --bind "$persist_tmp" /tmp \
       --bind "$PWD" "$PWD" \
       --dev /dev \
       --proc /proc \
