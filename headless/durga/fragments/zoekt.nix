@@ -137,6 +137,12 @@ in
         repoName = "radiance";
         branches = [ "main" ];
       };
+
+      # misc
+      "https://github.com/ipetkov/crane" = {
+        repoName = "crane";
+        branches = [ "master" ];
+      };
     };
   };
 
