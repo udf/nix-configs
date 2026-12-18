@@ -13,6 +13,27 @@ let
     done
     exec ${lib.getExe' pkgs.systemd "systemctl"} "$@"
   '';
+
+  systemdReadOnlyRules = [
+    "--filter"
+    ''--see="org.freedesktop.systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.GetUnit@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.GetUnitByPID@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.GetUnitByInvocationID@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnits@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnitsFiltered@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnitsByNames@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnitsByPatterns@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListJobs@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.ListUnitFilesByPatterns@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.GetUnitFileState@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Manager.GetUnitProcesses@/org/freedesktop/systemd1"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.systemd1.Unit.GetProcesses"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.DBus.Properties.Get"''
+    ''--call="org.freedesktop.systemd1=org.freedesktop.DBus.Properties.GetAll"''
+  ];
+
+  rulesStr = lib.concatStringsSep " \\\n        " systemdReadOnlyRules;
 in
 {
   namedPackages.ro-cwd = pkgs.writeShellScriptBin "wrap-ro-cwd" ''
@@ -47,23 +68,12 @@ in
     trap cleanup EXIT
 
     exec {ready_fd}< <(
-      exec ${lib.getExe pkgs.xdg-dbus-proxy} "unix:path=/run/user/$uid/bus" "$proxy_dir/bus" \
+      exec ${lib.getExe pkgs.xdg-dbus-proxy} \
         --fd=1 \
-        --filter \
-        --see="org.freedesktop.systemd1" \
-        --call="org.freedesktop.systemd1=GetUnit@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=GetUnitByPID@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=GetUnitByInvocationID@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=ListUnits@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=ListUnitsFiltered@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=ListUnitsByNames@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=ListUnitsByPatterns@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=ListJobs@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=ListUnitFilesByPatterns@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=GetUnitFileState@/org/freedesktop/systemd1" \
-        --call="org.freedesktop.systemd1=org.freedesktop.DBus.Properties.Get" \
-        --call="org.freedesktop.systemd1=org.freedesktop.DBus.Properties.GetAll" \
-        --call="org.freedesktop.systemd1=GetUnitProcesses@/org/freedesktop/systemd1"
+        "unix:path=/run/user/$uid/bus" "$proxy_dir/bus" \
+        ${rulesStr} \
+        "unix:path=/run/dbus/system_bus_socket" "$proxy_dir/system_bus_socket" \
+        ${rulesStr}
     )
 
     if ! IFS= read -r -n 1 -t 5 _ <&"$ready_fd"; then
@@ -78,7 +88,13 @@ in
       --setenv DBUS_SESSION_BUS_ADDRESS "unix:path=/run/user/$uid/bus" \
       --setenv PATH "${systemdBusWrapper}/bin:$PATH" \
       --setenv ZSH_EXTRA_PROMPT "%B%F{yellow}[%bbwrap-ro%B]" \
+      --setenv HISTFILE "/tmp/zsh_history" \
+      --unsetenv XDG_SESSION_ID \
+      --unsetenv XDG_SEAT \
+      --unsetenv XDG_VTNR \
+      --unsetenv NOTIFY_SOCKET \
       --bind "$proxy_dir/bus" "/run/user/$uid/bus" \
+      --bind "$proxy_dir/system_bus_socket" "/run/dbus/system_bus_socket" \
       --bind-try /nix/var/nix/daemon-socket /nix/var/nix/daemon-socket \
       --bind "$persist_tmp" /tmp \
       --bind "$PWD" "$PWD" \
