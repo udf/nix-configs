@@ -11,7 +11,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-zSFzyAeK3fQzpE1vzvk2HLRKe59H4b+fRq/3QPk1S54=",
+        "narHash": "sha256-N4+TW6QxKfuz9zkW+gig8EM+BF9YxuXroFL6pDiEqCc=",
         "path": "./headless/ananke",
         "type": "path"
       },
@@ -127,7 +127,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-VTLUrsSVXfDiT9/H3+G/SBVPzBsuzyAg8N+VSfoDPlE=",
+        "narHash": "sha256-S7kLGiJPmOpBZiv84ih691w/maZtbKtIaGvySK/0FLE=",
         "path": "./headless/durga",
         "type": "path"
       },
@@ -617,7 +617,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-lCpLwGI3QUVz2+1OVBCHf7R3zjMYpWBCoPq5yq28to8=",
+        "narHash": "sha256-7+4U1/wgh1DxN45oF8by6HHhQmP2rCZYVCm/x++FAb4=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -632,7 +632,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-0SPEryrp2Cu4NcrhREkbl48/KqpSsdp0HxYMGVH3FBU=",
+        "narHash": "sha256-hLm/RF6KOoFiioxlULej8fz+CWu17uXq45litQ+XfYc=",
         "path": "./headless/phanes",
         "type": "path"
       },
@@ -653,7 +653,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-hrnrDTk9qrEgeaKbFy+lAziVSq4Y0UEXSOYxTtBAnVk=",
+        "narHash": "sha256-W9RwzAUwdG1rw4aW5P9dypuEBq76puF3Sm38WfKcVLI=",
         "path": "./graphical/riko",
         "type": "path"
       },
@@ -707,15 +707,15 @@
       "locked": {
         "lastModified": 1796050395,
         "narHash": "sha256-fdrnnWstv7DOk/XfSumj1id1BzLEIGSESTYWFfG8kxY=",
-        "ref": "refs/heads/master",
+        "owner": "udf",
+        "repo": "snirid",
         "rev": "5340d7a9930b7fecffb86770a33d0eb581901d4a",
-        "revCount": 32,
-        "type": "git",
-        "url": "file:///home/sam/proj/p/snirid"
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "file:///home/sam/proj/p/snirid"
+        "owner": "udf",
+        "repo": "snirid",
+        "type": "github"
       }
     },
     "sops-nix": {

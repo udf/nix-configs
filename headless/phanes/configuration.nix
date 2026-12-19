@@ -10,7 +10,10 @@
     ../_autoload.nix
   ];
 
-  custom.sops.secretDir = ./secrets;
+  custom.sops.secretDir = builtins.path {
+    path = ./secrets;
+    name = "host-secrets";
+  };
 
   services.zfs.trim.enable = true;
 

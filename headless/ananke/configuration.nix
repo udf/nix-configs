@@ -9,7 +9,10 @@
     ../_autoload.nix
   ];
 
-  custom.sops.secretDir = ./secrets;
+  custom.sops.secretDir = builtins.path {
+    path = ./secrets;
+    name = "host-secrets";
+  };
 
   nixpkgs.hostPlatform = lib.mkDefault "aarch64-linux";
   custom.rpi-remote-build-durga.enable = true;

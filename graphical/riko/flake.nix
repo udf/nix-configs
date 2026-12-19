@@ -11,7 +11,7 @@
     # nixos-hardware.url = "github:NixOS/nixos-hardware/master";
 
     snirid = {
-      url = "git+file:///home/sam/proj/p/snirid";
+      url = "github:udf/snirid";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
