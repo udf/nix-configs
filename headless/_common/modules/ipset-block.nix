@@ -275,9 +275,10 @@ in
           exit 1
         fi
         pyasn_util_download.py --latest
-        pyasn_util_convert.py --single rib.*.bz2 ipasn_tmp.dat
+        RIB_FILE=$(ls -t rib.*.bz2 | head -n1)
+        pyasn_util_convert.py --single "$RIB_FILE" ipasn_tmp.dat
         pyasn_util_asnames.py -o asnames.json
-        rm rib.*.bz2
+        rm -f rib.*.bz2
         ${lib.getExe pkgs.gzip} -f --best ipasn_tmp.dat
         mv ipasn_tmp.dat.gz ipasn.dat.gz
       '';
