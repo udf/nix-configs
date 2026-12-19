@@ -1,6 +1,6 @@
 output "eDP-1" {
   position x=640 y=1440
-  mode "1920x1080@120.030"
+  mode "1920x1200@120.003"
   scale 1
   transform "normal"
   variable-refresh-rate
