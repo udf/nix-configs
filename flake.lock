@@ -127,7 +127,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-Zp6D/RFwY39q6Oame6iWAmfpetJWLjbClKkdPlemBXc=",
+        "narHash": "sha256-cMUsG766wWzJCxaaACo9FiUwewOJzt5jHIcqCtkYSNQ=",
         "path": "./headless/durga",
         "type": "path"
       },
@@ -455,11 +455,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1797015934,
-        "narHash": "sha256-fo8Mx7KGlch/ruVm4uusIEH/bz42KkojoDHnaWDRr6s=",
+        "lastModified": 1797601998,
+        "narHash": "sha256-19Z28IV4G9U8mRouGnzaU4X8I8PSYKfYX9inLeBdKXg=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "d9e5477583b8de016461580559b96bf981ca05db",
+        "rev": "d0b51efb684edd5ace2ae3fa984d97196e9affdd",
         "type": "github"
       },
       "original": {
