@@ -36,6 +36,12 @@ window-rule {
 }
 
 window-rule {
+  match app-id=r#"org.inkscape.Inkscape"#
+  exclude title=r#".* - Inkscape$"#
+  open-floating true
+}
+
+window-rule {
   match app-id=r#"^discord$"#
   on-xdg-activate "focus"
 }
