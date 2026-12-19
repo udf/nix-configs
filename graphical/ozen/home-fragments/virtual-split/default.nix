@@ -80,7 +80,6 @@ in
   ];
 
   home-manager.owner = { config, ... }: {
-
     custom.niri.extraConfigFiles = [
       (pkgs.writeTextFile {
         name = "tv-virtual-split.kdl";
@@ -178,6 +177,24 @@ in
       bottomBar.output = [
         "${virtual.bottom.port}"
       ];
+    };
+
+    custom.tiled-cats-wallpaper = {
+      enable = true;
+      monitors = {
+        "${real.port}" = {
+          width = real.w;
+          height = real.h;
+        };
+        "${virtual.top.port}" = {
+          width = virtual.w;
+          height = virtual.h;
+        };
+        "${virtual.bottom.port}" = {
+          width = virtual.w;
+          height = virtual.h;
+        };
+      };
     };
   };
 }
