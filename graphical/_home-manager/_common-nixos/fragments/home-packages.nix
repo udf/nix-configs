@@ -11,7 +11,7 @@
     gifski
     hdparm
     hyperfine
-    imagemagick
+    imagemagickBig
     jdupes
     mediainfo
     psmisc
@@ -36,8 +36,8 @@
     gparted-full
 
     # graphical editors
-    gimp
-    inkscape
+    gimp-with-plugins
+    inkscape-with-extensions
     kdePackages.kdenlive
     aegisub
 
