@@ -7,6 +7,29 @@
 with lib;
 let
   cfg = config.custom.fail2endlessh;
+
+  # Backport of upstream cab1913805896e1176a8a6768180c24e7a697278 (gh-4238):
+  # https://github.com/fail2ban/fail2ban/commit/cab1913805896e1176a8a6768180c24e7a697278
+  # with backend = systemd, fail2ban globs journal files once at start and
+  # hands them to python-systemd's Reader. Empty or rotated-away journal files
+  # make the reader die with OSError(61, 'No data available'); afterwards every
+  # main-cycle tick raises AttributeError("'NoneType' object has no attribute
+  # 'wait'") until the jail goes idle (journald rotation races on this box).
+  # The patch makes _globJournalFiles skip empty files and guards _journalAlive
+  # against a None journal. Remove once fail2ban > 1.1.1 lands in nixpkgs.
+  assertFail2banVersion =
+    version:
+    assert lib.assertMsg (
+      version == "1.1.1"
+    ) "fail2ban is newer than 1.1.1 in nixpkgs, check if this patch is still relevant";
+    version;
+
+  fail2banPkg = pkgs.fail2ban.overridePythonAttrs (old: {
+    version = assertFail2banVersion old.version;
+    patches = (old.patches or [ ]) ++ [
+      ../patches/fail2ban-gh-4238-ignore-empty-journals.patch
+    ];
+  });
 in
 {
   options.custom.fail2endlessh = {
@@ -37,6 +60,7 @@ in
 
     services.fail2ban = {
       enable = true;
+      package = fail2banPkg;
       bantime-increment.enable = true;
       daemonSettings = {
         Definition = {
