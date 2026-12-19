@@ -1,9 +1,11 @@
 {
+  inputs,
   pkgs,
   lib,
   ...
 }:
 let
+  math = inputs.nix-math.lib.math;
   splitEdid = pkgs.runCommand "virtual-split-edid" { } ''
     mkdir -p $out/lib/firmware/edid
     cp ${./edid_3840x1080_240.bin} $out/lib/firmware/edid/virtual-split-edid
@@ -16,6 +18,7 @@ let
     h = 2160;
     x = 2560;
     y = 0;
+    diagonalSize = 100 / 2.54;
   };
   virtual = {
     top = {
@@ -30,6 +33,14 @@ let
     };
     w = real.w;
     h = real.h / 2;
+    diagonalSize =
+      let
+        vw = virtual.w * 1.0;
+        vh = virtual.h * 1.0;
+        rw = real.w * 1.0;
+        rh = real.h * 1.0;
+      in
+      math.sqrt ((vw * vw + vh * vh) / (rw * rw + rh * rh)) * real.diagonalSize;
   };
   getVirtualOutputBlocks =
     {
@@ -185,14 +196,17 @@ in
         "${real.port}" = {
           width = real.w;
           height = real.h;
+          inherit (real) diagonalSize;
         };
         "${virtual.top.port}" = {
           width = virtual.w;
           height = virtual.h;
+          inherit (virtual) diagonalSize;
         };
         "${virtual.bottom.port}" = {
           width = virtual.w;
           height = virtual.h;
+          inherit (virtual) diagonalSize;
         };
       };
     };

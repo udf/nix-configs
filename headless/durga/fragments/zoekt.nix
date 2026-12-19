@@ -35,6 +35,7 @@ in
         repoName = "lix";
         branches = [ "main" ];
       };
+      # sops
       "https://github.com/Mic92/sops-nix.git" = {
         repoName = "sops-nix";
         branches = [ "master" ];
@@ -46,6 +47,11 @@ in
       "https://github.com/getsops/docs.git" = {
         repoName = "docs";
         branches = [ "main" ];
+      };
+      # utils
+      "https://github.com/xddxdd/nix-math" = {
+        repoName = "nix-math";
+        branches = [ "master" ];
       };
 
       # host specific
