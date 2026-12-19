@@ -16,12 +16,7 @@ let
     pkgs.runCommand "wallpaper-${toString width}x${toString height}"
       {
         nativeBuildInputs = [
-          # use the `out` outputs explicitly - nativeBuildInputs would
-          # only pull librsvg's `dev` output, leaving rsvg-convert off PATH and
-          # making IM fall back to its broken inkscape svg delegate (but it's broken anyways lol)
           pkgs.imagemagick.out
-          pkgs.librsvg.out
-          pkgs.xmlstarlet
         ];
       }
       ''
@@ -30,32 +25,48 @@ let
         height=${toString height}
         logo_height=$(( height * 40 / 100 ))
 
-        # read the tiled layer's native resolution straight off its top-level
-        # <svg> element, then compute a cover scale factor: rasterize at (or
-        # just above) the target size while preserving that aspect, so magick
-        # only has to crop instead of resampling.
-        tile_svg="$layers/tiled-cats.svg"
-        tiled_cats_w=$(xmlstarlet sel -t -v '//*[local-name()="svg"]/@width' "$tile_svg")
-        tiled_cats_h=$(xmlstarlet sel -t -v '//*[local-name()="svg"]/@height' "$tile_svg")
-        # cover scale = max(width/tiled_cats_w, height/tiled_cats_h)
-        w_from_h=$(( (tiled_cats_w * height + tiled_cats_h - 1) / tiled_cats_h ))
-        h_from_w=$(( (tiled_cats_h * width + tiled_cats_w - 1) / tiled_cats_w ))
-        tile_width=$(( width > w_from_h ? width : w_from_h ))
-        tile_height=$(( height > h_from_w ? height : h_from_w ))
-
         mkdir -p "$out"
 
-        # rasterize with rsvg-convert directly at the target resolution; IM's
-        # SVG decoding is broken in the sandbox and renders these layers white.
-        # -b none keeps the background transparent for the alpha multiply.
-        # passing both -w and -h stretches to exactly those dimensions.
-        rsvg-convert -b none \
-          -w "$tile_width" -h "$tile_height" \
-          "$layers/tiled-cats.svg" -o "$out/tiled-cats.png"
-        rsvg-convert -h "$logo_height" "$layers/logo.svg" -o "$out/logo.png"
-        rsvg-convert \
-          -w "$width" -h "$height" \
-          "$layers/vignette.svg" -o "$out/vignette.png"
+        # `-size WxH RSVG:` renders aspect-preserved, fitting INSIDE the given
+        # box. so render each layer at its COVER-SCALED size for the target:
+        # cover scale = max(target_w/native_w, target_h/native_h), preserving
+        # the SVG's aspect. that way the raster covers the whole frame on both
+        # axes, so the subsequent -resize only ever crops or downscales
+        #  usage: cover_dims <svg> <tw> <th>
+        cover_dims() {
+          local dims w h wf hf cw ch
+          dims=$(magick identify -format "%wx%h" "RSVG:$1")
+          w=''${dims%x*}
+          h=''${dims#*x}
+          # width needed if height-limited; height needed if width-limited:
+          wf=$(( (w * $3 + h - 1) / h ))
+          hf=$(( (h * $2 + w - 1) / w ))
+          cw=$(( $2 > wf ? $2 : wf ))
+          ch=$(( $3 > hf ? $3 : hf ))
+          echo "''${cw}x''${ch}"
+        }
+
+        # rasterize each layer with magick's built-in librsvg (RSVG) coder at
+        # the cover_dims box, then scale to the frame:
+        # - tiled-cats: `-resize WxH^` + `-extent` center-crops to fill.
+        # - logo: `-resize xH` scales proportionally by height.
+        # - vignette: `-resize WxH!` force-stretches over the full frame.
+        # notes:
+        # - the "RSVG:" prefix is required; IM's uses MSVG by default which doesn't handle some svgs correctly
+        # - `-background none` is required to get transparent backgrounds
+        magick -background none \
+          -size "$(cover_dims "$layers/tiled-cats.svg" "$width" "$height")" \
+          RSVG:"$layers/tiled-cats.svg" \
+          -resize "$width"x"$height"^ -gravity center -extent "$width"x"$height" \
+          "$out/tiled-cats.png"
+        magick -background none \
+          -size "$(cover_dims "$layers/logo.svg" 1 "$logo_height")" \
+          RSVG:"$layers/logo.svg" \
+          -resize "x$logo_height" "$out/logo.png"
+        magick -background none \
+          -size "$(cover_dims "$layers/vignette.svg" "$width" "$height")" \
+          RSVG:"$layers/vignette.svg" \
+          -resize "$width"x"$height"! "$out/vignette.png"
 
         magick \
           -size "$width"x"$height" xc:'#11111b' \
