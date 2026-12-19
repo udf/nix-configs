@@ -3,47 +3,8 @@ window-rule {
 }
 
 window-rule {
-  match app-id=r#"firefox$"# title="^Picture-in-Picture$"
-  open-floating true
-}
-
-window-rule {
-  match app-id=r#"firefox$"#
-  open-maximized true
-}
-
-window-rule {
   match app-id=r#"org.freedesktop.impl.portal.desktop.kde$"#
   open-floating true
-}
-
-window-rule {
-  match app-id=r#"^org.telegram.desktop$"#
-  on-xdg-activate "focus"
-}
-
-window-rule {
-  match app-id=r#"org.telegram.desktop$"# title="^Media viewer$"
-  open-floating true
-  open-fullscreen false
-
-  default-column-width { proportion 1.0; }
-  default-window-height { proportion 1.0; }
-
-  border {
-    off
-  }
-}
-
-window-rule {
-  match app-id=r#"org.inkscape.Inkscape"#
-  exclude title=r#".* - Inkscape$"#
-  open-floating true
-}
-
-window-rule {
-  match app-id=r#"^discord$"#
-  on-xdg-activate "focus"
 }
 
 window-rule {

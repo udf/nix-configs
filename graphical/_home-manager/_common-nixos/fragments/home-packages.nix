@@ -37,7 +37,6 @@
 
     # graphical editors
     gimp-with-plugins
-    inkscape-with-extensions
     kdePackages.kdenlive
     aegisub
 
@@ -45,7 +44,6 @@
     ungoogled-chromium
 
     # chat
-    telegram-desktop
     signal-desktop
 
     # code
