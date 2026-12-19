@@ -1,0 +1,34 @@
+# extra prompt tweaks for the ro-cwd sandbox
+
+# remove aliases
+unalias -a
+
+# per-shell prompt sequence counter (increments on each prompt)
+typeset -gi _prompt_seq=0
+_increment_prompt_seq() { (( _prompt_seq++ )) }
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _increment_prompt_seq
+
+# blue sequence counter + yellow [bwrap-ro] marker appended to the prompt.
+# defined as a function so ${_prompt_seq} re-expands on every prompt;
+# do_prompt invokes it via "$(PROMPT_EXTRA)".
+function PROMPT_EXTRA() {
+  echo -n "%B%F{blue}[%b${_prompt_seq}%B]%F{yellow}[%bbwrap-ro%B]%b%f"
+}
+
+# Reject incomplete commands instead of dropping into a PS2 continuation
+# prompt, so automated agents driving this shell cannot get stuck waiting
+# for continuation input they never send. When the line is non-empty,
+# parse+run it in a subshell first; if that fails (unclosed quote, dangling
+# pipe, etc.) print a one-line syntax error, clear the buffer, and let the
+# real accept-line run on empty input.
+accept-line-or-error() {
+  if [[ -n "$BUFFER" ]] && ! (eval "return 0; $BUFFER") 2>/dev/null; then
+    print -u2 -P "%F{red}zsh: syntax error: unclosed quote or incomplete command%f"
+    BUFFER=""
+    zle .accept-line
+    return 1
+  fi
+  zle .accept-line
+}
+zle -N accept-line accept-line-or-error
