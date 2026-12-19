@@ -53,7 +53,6 @@ let
           dims=$(magick identify -format "%wx%h" "RSVG:$1")
           w=''${dims%x*}
           h=''${dims#*x}
-          # width needed if height-limited; height needed if width-limited:
           wf=$(( (w * $3 + h - 1) / h ))
           hf=$(( (h * $2 + w - 1) / w ))
           cw=$(( $2 > wf ? $2 : wf ))
@@ -72,15 +71,17 @@ let
             cover = (tw / sw > th / sh) ? tw / sw : th / sh;
             printf "%.6f", (cover > 1) ? r * cover : r;
           }')
-        cats_pct=$(awk -v s="$cat_scale" 'BEGIN { printf "%.0f", s * 100 }')
+        # ceil, not round-to-nearest: rounding down could leave the raster a
+        # few px short of the frame and expose bare base color at the edges.
+        cats_pct=$(awk -v s="$cat_scale" 'BEGIN {
+            v = s * 100; p = int(v);
+            if (v > p + 1e-9) p++;
+            printf "%d", p;
+          }')
 
-        # rasterize each layer with magick's built-in librsvg (RSVG) coder
-        # (the RSVG: prefix is required; the default MSVG coder mishandles
-        # some svgs):
-        # - tiled-cats: rendered at native size, then resized by scale_ratio
-        #   and center-cropped to the frame.
-        # - logo: `-resize xH` scales proportionally by height.
-        # - vignette: `-resize WxH!` force-stretches over the full frame.
+        # the RSVG: prefix is required: it forces magick's built-in librsvg,
+        # while the default SVG path falls back to the MSVG coder which
+        # mishandles some svgs.
         magick -background none \
           -size "$cats_w"x"$cats_h" \
           RSVG:"$layers/tiled-cats.svg" \
@@ -96,8 +97,6 @@ let
           RSVG:"$layers/vignette.svg" \
           -resize "$width"x"$height"! "$out/vignette.png"
 
-        # final composite: dimmed tiled-cats over the base color, then the
-        # centered logo, then the vignette on top.
         magick \
           -size "$width"x"$height" xc:'#11111b' \
           \( "$out/tiled-cats.png" \
@@ -189,8 +188,8 @@ in
       description = ''
         Per-output wallpaper resolutions, keyed by sway output name (e.g.
         "DP-1"). Each monitor gets a wallpaper rendered at its dimensions.
-        Set an entry to null to skip it. Monitors without an entry fall back
-        to the default 5040x2160 wallpaper via --output '*'.
+        Monitors without an entry fall back to the default 5040x2160
+        wallpaper via --output '*' (see generateFallback).
       '';
     };
   };
@@ -201,15 +200,12 @@ in
       let
         res = cfg.monitors.${name};
         inferredDiag =
-          if res == null then
-            null
-          else
-            let
-              diagPx = math.sqrt (res.width * res.width + res.height * res.height);
-            in
-            lib.fixedWidthNumber 9 (diagPx / 100.0);
+          let
+            diagPx = math.sqrt (res.width * res.width + res.height * res.height);
+          in
+          lib.fixedWidthNumber 9 (diagPx / 100.0);
       in
-      lib.optionals (res != null && res.diagonalSize == null) [
+      lib.optionals (res.diagonalSize == null) [
         "custom.tiled-cats-wallpaper: monitor '${name}' (${toString res.width}x${toString res.height}) has no diagonalSize set; assuming 100 dpi (inferred diagonal size: ${toString inferredDiag} in)"
       ]
     ) (lib.attrNames cfg.monitors);

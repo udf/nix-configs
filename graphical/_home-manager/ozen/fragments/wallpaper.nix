@@ -8,6 +8,5 @@
         diagonalSize = 27;
       };
     };
-    generateFallback = false;
   };
 }
