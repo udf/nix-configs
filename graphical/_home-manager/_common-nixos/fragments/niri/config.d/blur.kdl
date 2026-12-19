@@ -1,0 +1,31 @@
+blur {
+  passes 2
+  offset 1.5
+  noise 0.10
+  saturation 0.9
+}
+
+layer-rule {
+  background-effect {
+    xray false
+  }
+}
+
+window-rule {
+  background-effect {
+    xray false
+  }
+  popups {
+    background-effect {
+      xray false
+    }
+  }
+}
+
+layer-rule {
+  match namespace="^launcher$"
+
+  background-effect {
+    blur true
+  }
+}

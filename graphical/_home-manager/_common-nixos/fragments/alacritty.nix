@@ -11,6 +11,10 @@ in
     enable = true;
     package = pkgs.alacritty-graphics;
     settings = {
+      window = {
+        opacity = 0.85;
+        blur = true;
+      };
       colors.normal = {
         red = paletteHexExtra.darkRed;
         green = paletteHexExtra.darkGreen;
@@ -21,4 +25,19 @@ in
       };
     };
   };
+
+  custom.niri.extraConfigFiles = [
+    (pkgs.writeTextFile {
+      name = "window-rules-alacritty.kdl";
+      text = ''
+        window-rule {
+          match app-id="^Alacritty$"
+
+          background-effect {
+            blur true
+          }
+        }
+      '';
+    })
+  ];
 }
