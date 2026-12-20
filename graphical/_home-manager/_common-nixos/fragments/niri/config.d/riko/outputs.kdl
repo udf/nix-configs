@@ -4,6 +4,7 @@ output "eDP-1" {
   scale 1
   transform "normal"
   variable-refresh-rate
+  max-bpc 16
 }
 
 output "Dell Inc. DELL S2721DGF CZ7Q023" {
