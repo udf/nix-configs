@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
   home.packages = with pkgs; [
     pcmanfm-qt
@@ -6,4 +6,12 @@
     shared-mime-info
     kdePackages.qtsvg
   ];
+
+  # generate thumbnails for files up to 1GB in size
+  home.activation.pcmanfmQtThumbnailLimit = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    conf="$HOME/.config/pcmanfm-qt/default/settings.conf"
+    if [ -f "$conf" ]; then
+      ${pkgs.crudini}/bin/crudini --set "$conf" Thumbnail MaxThumbnailFileSize ${toString (1024 * 1024 * 1)}
+    fi
+  '';
 }
