@@ -10,27 +10,27 @@ let
   cfg = config.custom.tiled-cats-wallpaper;
   math = inputs.nix-math.lib.math;
 
+  mkTiledCats = (import ./tiled-cats { inherit pkgs lib; }).mkTiledCats;
+
+  # assume 100 dpi when the physical size is unknown
+  inferredDiagonalIn =
+    { width, height }:
+    math.sqrt (width * width + height * height) / 100.0;
+
   mkWallpaper =
     {
-      width ? 5040,
-      height ? 2160,
-      diagonalSize ? null,
+      width,
+      height,
+      diagonalSize,
     }:
     let
-      dpi =
-        if diagonalSize == null then
-          100
-        else
-          let
-            diagPx = math.sqrt (width * width + height * height);
-          in
-          math.round (diagPx / diagonalSize * 100) / 100.0;
-      scaleRatio = dpi / 100.0;
+      dpi = math.round (math.sqrt (width * width + height * height) / diagonalSize * 100) / 100.0;
+      tiledCats = mkTiledCats {
+        inherit width height;
+        scale = dpi / 150.0;
+      };
     in
-    pkgs.runCommand
-      "wallpaper-${toString width}x${toString height}${
-        lib.optionalString (diagonalSize != null) "-d${toString diagonalSize}in"
-      }"
+    pkgs.runCommand "wallpaper-${toString width}x${toString height}-${toString dpi}dpi"
       {
         nativeBuildInputs = [
           pkgs.imagemagick.out
@@ -41,13 +41,10 @@ let
         width=${toString width}
         height=${toString height}
         logo_height=$(( height * 40 / 100 ))
-        scale_ratio=${toString scaleRatio}
 
         mkdir -p "$out"
 
-        # cover_dims <svg> <tw> <th>: render an svg aspect-preserved at its
-        # cover scale for the target, so the raster covers the whole frame on
-        # both axes and the subsequent -resize only crops or downscales.
+        # cover_dims <svg> <tw> <th>: smallest size that covers tw x th
         cover_dims() {
           local dims w h wf hf cw ch
           dims=$(magick identify -format "%wx%h" "RSVG:$1")
@@ -59,35 +56,9 @@ let
           ch=$(( $3 > hf ? $3 : hf ))
           echo "''${cw}x''${ch}"
         }
-        cats_dims=$(magick identify -format "%wx%h" "RSVG:$layers/tiled-cats.svg")
-        cats_w=''${cats_dims%x*}
-        cats_h=''${cats_dims#*x}
-        # scale the tiles by exactly scale_ratio so they keep the same
-        # physical size on every monitor; if that still leaves the svg
-        # smaller than the target, bump by the cover factor to avoid gaps.
-        cat_scale=$(awk -v r="$scale_ratio" -v w="$cats_w" -v h="$cats_h" \
-          -v tw="$width" -v th="$height" 'BEGIN {
-            sw = w * r; sh = h * r;
-            cover = (tw / sw > th / sh) ? tw / sw : th / sh;
-            printf "%.6f", (cover > 1) ? r * cover : r;
-          }')
-        # ceil, not round-to-nearest: rounding down could leave the raster a
-        # few px short of the frame and expose bare base color at the edges.
-        cats_pct=$(awk -v s="$cat_scale" 'BEGIN {
-            v = s * 100; p = int(v);
-            if (v > p + 1e-9) p++;
-            printf "%d", p;
-          }')
 
-        # the RSVG: prefix is required: it forces magick's built-in librsvg,
-        # while the default SVG path falls back to the MSVG coder which
-        # mishandles some svgs.
-        magick -background none \
-          -size "$cats_w"x"$cats_h" \
-          RSVG:"$layers/tiled-cats.svg" \
-          -resize "$cats_pct%" \
-          -gravity center -extent "$width"x"$height" \
-          "$out/tiled-cats.png"
+        cp "${tiledCats}/tiled-cats.png" "$out/tiled-cats.png"
+
         magick -background none \
           -size "$(cover_dims "$layers/logo.svg" 1 "$logo_height")" \
           RSVG:"$layers/logo.svg" \
@@ -114,6 +85,7 @@ let
     name:
     let
       res = cfg.monitors.${name};
+      diagonalSize = lib.defaultTo (inferredDiagonalIn { inherit (res) width height; }) res.diagonalSize;
     in
     [
       "--output"
@@ -121,7 +93,7 @@ let
       "--mode"
       "fill"
       "--image"
-      "${mkWallpaper res}/wallpaper.png"
+      "${mkWallpaper (res // { inherit diagonalSize; })}/wallpaper.png"
     ]
   ) (lib.attrNames cfg.monitors);
 
@@ -131,7 +103,13 @@ let
     "--mode"
     "fill"
     "--image"
-    "${mkWallpaper { }}/wallpaper.png"
+    "${
+      mkWallpaper {
+        width = 5040;
+        height = 2160;
+        diagonalSize = 32;
+      }
+    }/wallpaper.png"
   ];
 
   swaybgCmd = builtins.concatStringsSep " " (
@@ -199,14 +177,12 @@ in
       name:
       let
         res = cfg.monitors.${name};
-        inferredDiag =
-          let
-            diagPx = math.sqrt (res.width * res.width + res.height * res.height);
-          in
-          lib.fixedWidthNumber 9 (diagPx / 100.0);
+        inferredDiag = toString (inferredDiagonalIn {
+          inherit (res) width height;
+        });
       in
       lib.optionals (res.diagonalSize == null) [
-        "custom.tiled-cats-wallpaper: monitor '${name}' (${toString res.width}x${toString res.height}) has no diagonalSize set; assuming 100 dpi (inferred diagonal size: ${toString inferredDiag} in)"
+        "custom.tiled-cats-wallpaper: monitor '${name}' (${toString res.width}x${toString res.height}) has no diagonalSize set; assuming 100 dpi (inferred diagonal size: ${inferredDiag} in)"
       ]
     ) (lib.attrNames cfg.monitors);
 
