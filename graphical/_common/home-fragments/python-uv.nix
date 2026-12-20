@@ -71,10 +71,20 @@ in
         Persistent = true;
       };
       Install.WantedBy = [ "timers.target" ];
-      Timer.Service = [
-        "uv-python.service"
-        "uv-tool.service"
-      ];
+    };
+
+    systemd.user.services.uv-sync = {
+      Unit = {
+        Description = "uv Python and tool sync";
+        Wants = [
+          "uv-python.service"
+          "uv-tool.service"
+        ];
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.coreutils}/bin/true";
+      };
     };
 
     systemd.user.services.uv-python = {
