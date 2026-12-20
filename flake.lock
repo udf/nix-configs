@@ -301,11 +301,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797571553,
-        "narHash": "sha256-pwW0MPSllkyefymq+Jb7G0BjUnJRGsyjmovJ6NS2v0M=",
+        "lastModified": 1797728350,
+        "narHash": "sha256-BmnX+/F7u3jNwpmebhIDhBKAfLWMEu9KW6eDBkaEfOU=",
         "owner": "udf",
         "repo": "niri",
-        "rev": "8b63e4f2ddcbaa8746c121ec35834b91e3925af2",
+        "rev": "16ceec22454b27a83814f7227a5b558bd4565368",
         "type": "github"
       },
       "original": {
@@ -323,11 +323,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797571553,
-        "narHash": "sha256-pwW0MPSllkyefymq+Jb7G0BjUnJRGsyjmovJ6NS2v0M=",
+        "lastModified": 1797728350,
+        "narHash": "sha256-BmnX+/F7u3jNwpmebhIDhBKAfLWMEu9KW6eDBkaEfOU=",
         "owner": "udf",
         "repo": "niri",
-        "rev": "8b63e4f2ddcbaa8746c121ec35834b91e3925af2",
+        "rev": "16ceec22454b27a83814f7227a5b558bd4565368",
         "type": "github"
       },
       "original": {
@@ -617,7 +617,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-7+4U1/wgh1DxN45oF8by6HHhQmP2rCZYVCm/x++FAb4=",
+        "narHash": "sha256-GDlPD6jvUuoBizB2Ef1Rh3hJ3hVhRA9b0dG5dYVnmGU=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -653,7 +653,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-W9RwzAUwdG1rw4aW5P9dypuEBq76puF3Sm38WfKcVLI=",
+        "narHash": "sha256-+OomvSOSjZXQQPQ2Hx31QXIcD7V2PJz13Gg0hj2x/6g=",
         "path": "./graphical/riko",
         "type": "path"
       },

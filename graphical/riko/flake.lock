@@ -68,11 +68,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797571553,
-        "narHash": "sha256-pwW0MPSllkyefymq+Jb7G0BjUnJRGsyjmovJ6NS2v0M=",
+        "lastModified": 1797728350,
+        "narHash": "sha256-BmnX+/F7u3jNwpmebhIDhBKAfLWMEu9KW6eDBkaEfOU=",
         "owner": "udf",
         "repo": "niri",
-        "rev": "8b63e4f2ddcbaa8746c121ec35834b91e3925af2",
+        "rev": "16ceec22454b27a83814f7227a5b558bd4565368",
         "type": "github"
       },
       "original": {
@@ -134,15 +134,15 @@
       "locked": {
         "lastModified": 1796050395,
         "narHash": "sha256-fdrnnWstv7DOk/XfSumj1id1BzLEIGSESTYWFfG8kxY=",
-        "ref": "refs/heads/master",
+        "owner": "udf",
+        "repo": "snirid",
         "rev": "5340d7a9930b7fecffb86770a33d0eb581901d4a",
-        "revCount": 32,
-        "type": "git",
-        "url": "file:///home/sam/proj/p/snirid"
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "file:///home/sam/proj/p/snirid"
+        "owner": "udf",
+        "repo": "snirid",
+        "type": "github"
       }
     },
     "systems": {
