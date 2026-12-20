@@ -37,6 +37,7 @@
 
     # graphical editors
     gimp-with-plugins
+    krita
     kdePackages.kdenlive
     aegisub
 
