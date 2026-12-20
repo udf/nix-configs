@@ -101,6 +101,7 @@ in
       --dev /dev \
       --proc /proc \
       --tmpfs "$HOME/.ssh" \
+      --tmpfs "$HOME/.gnupg" \
       --unshare-pid --unshare-uts --unshare-ipc \
       --die-with-parent -- "$@"
   '';
