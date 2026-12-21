@@ -28,10 +28,6 @@ CANVAS = 1333.5
 # pixels the native rendering maps CANVAS units onto at scale=1
 NATIVE_PX = 5040.0
 
-# tile geometry in user units (cat-tile.svg viewBox)
-TILE_W = 61.305282
-TILE_H = 89.650891
-
 # stagger shifts as percentages of the tile document size, from the
 # "Tiled clones shift" note in the legacy tiled-cats.svg
 ROW_X_PCT = -14.777
@@ -43,9 +39,10 @@ COL_Y_PCT = -1.585
 TILE_REACH_PX = 100.0
 
 
-def extract_tile_inner(text: str) -> tuple[str, str]:
-  """Split an svgo-cleaned tile svg into (hoisted defs, body)."""
+def extract_tile_inner(text: str) -> tuple[float, float, str, str]:
+  """Split an svgo-cleaned tile svg into (tile_w, tile_h, hoisted defs, body)."""
   root = ET.fromstring(text)
+  _, _, tile_w, tile_h = (float(v) for v in root.attrib["viewBox"].split())
   defs_parts = []
   body_parts = []
   for child in root:
@@ -54,13 +51,13 @@ def extract_tile_inner(text: str) -> tuple[str, str]:
       defs_parts.append(ET.tostring(child, encoding="unicode"))
     else:
       body_parts.append(ET.tostring(child, encoding="unicode"))
-  return "\n    ".join(defs_parts), "\n".join(body_parts)
+  return tile_w, tile_h, "\n    ".join(defs_parts), "\n".join(body_parts)
 
 
-def lattice_basis():
+def lattice_basis(tile_w: float, tile_h: float):
   """Lattice basis (v1 = row step, v2 = neighbor column step), canvas units."""
-  v1 = (ROW_X_PCT / 100.0 * TILE_W, (100.0 + ROW_Y_PCT) / 100.0 * TILE_H)
-  v2 = ((100.0 + COL_X_PCT) / 100.0 * TILE_W, COL_Y_PCT / 100.0 * TILE_H)
+  v1 = (ROW_X_PCT / 100.0 * tile_w, (100.0 + ROW_Y_PCT) / 100.0 * tile_h)
+  v2 = ((100.0 + COL_X_PCT) / 100.0 * tile_w, COL_Y_PCT / 100.0 * tile_h)
   return v1, v2
 
 
@@ -76,7 +73,7 @@ def main() -> None:
   args = parser.parse_args()
 
   with open(args.input, encoding="utf-8") as f:
-    hoisted_defs, tile_body = extract_tile_inner(f.read())
+    tile_w, tile_h, hoisted_defs, tile_body = extract_tile_inner(f.read())
 
   units_per_px = CANVAS / (NATIVE_PX * args.scale)
 
@@ -86,7 +83,7 @@ def main() -> None:
   x_lo, x_hi = cx - args.width / 2.0 * units_per_px, cx + args.width / 2.0 * units_per_px
   y_lo, y_hi = cy - args.height / 2.0 * units_per_px, cy + args.height / 2.0 * units_per_px
 
-  v1, v2 = lattice_basis()
+  v1, v2 = lattice_basis(tile_w, tile_h)
   print(
     f"lattice basis (canvas units): v1={v1[0]:.4f},{v1[1]:.4f} "
     f"v2={v2[0]:.4f},{v2[1]:.4f}",
