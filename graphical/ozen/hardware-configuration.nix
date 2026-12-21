@@ -20,12 +20,22 @@
   boot.kernelModules = [ "kvm-amd" ];
   boot.extraModulePackages = [ ];
 
-  fileSystems."/boot" = {
+  fileSystems."/boot-1" = {
     device = "/dev/disk/by-uuid/0BA4-A223";
     fsType = "vfat";
     options = [
       "fmask=0022"
       "dmask=0022"
+      "nofail"
+    ];
+  };
+  fileSystems."/boot-2" = {
+    device = "/dev/disk/by-uuid/2788-2A8D";
+    fsType = "vfat";
+    options = [
+      "fmask=0022"
+      "dmask=0022"
+      "nofail"
     ];
   };
 
@@ -58,16 +68,9 @@
     device = "bathwater/ducks/var";
     fsType = "zfs";
   };
-
   fileSystems."/arch" = {
-    device = "/dev/disk/by-uuid/55926912-e57e-4a9d-8eed-7f5979e369fd";
-    fsType = "btrfs";
-    options = [
-      "ro"
-      "nofail"
-      "x-systemd.automount"
-      "x-systemd.device-timeout=5s"
-    ];
+    device = "bathwater/soap/arch";
+    fsType = "zfs";
   };
 
   swapDevices = [ ];

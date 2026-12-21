@@ -20,9 +20,19 @@
         enable = true;
         efiSupport = true;
         efiInstallAsRemovable = true;
-        device = "nodev";
+        mirroredBoots = [
+          {
+            path = "/boot-1";
+            efiSysMountPoint = "/boot-1";
+            devices = [ "nodev" ];
+          }
+          {
+            path = "/boot-2";
+            efiSysMountPoint = "/boot-2";
+            devices = [ "nodev" ];
+          }
+        ];
       };
-      efi.efiSysMountPoint = "/boot";
     };
     initrd.supportedFilesystems = [ "zfs" ];
     supportedFilesystems = [ "zfs" ];
