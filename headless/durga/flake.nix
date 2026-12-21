@@ -9,7 +9,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    stringifybot.url = "github:udf/stringifybot";
+    stringifybot = {
+      url = "github:udf/stringifybot";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs: {

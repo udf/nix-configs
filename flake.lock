@@ -127,7 +127,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-S7kLGiJPmOpBZiv84ih691w/maZtbKtIaGvySK/0FLE=",
+        "narHash": "sha256-jIwB+OIyK2JIIFypDmlezAjo6FZdhi8UqloSx4ccwbw=",
         "path": "./headless/durga",
         "type": "path"
       },
@@ -543,22 +543,6 @@
     },
     "nixpkgs_4": {
       "locked": {
-        "lastModified": 1795959198,
-        "narHash": "sha256-HunDlGCH5bjca3BHwRWYAEysLtHazGhqteeKXWH04Pk=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "d9479961b0aad699cf4ab2f6b5b4d8751dabeaea",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "ref": "nixpkgs-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_5": {
-      "locked": {
         "lastModified": 1797460341,
         "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
         "owner": "nixos",
@@ -573,7 +557,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_6": {
+    "nixpkgs_5": {
       "locked": {
         "lastModified": 1797538450,
         "narHash": "sha256-L+QR2/Mrnz3s/osFfYnHwhWvRuLm4gRwi0CdcWtnN8Y=",
@@ -589,7 +573,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_7": {
+    "nixpkgs_6": {
       "locked": {
         "lastModified": 1797460341,
         "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
@@ -611,7 +595,7 @@
         "home-manager": "home-manager",
         "niri-personal": "niri-personal",
         "nix-colorizer": "nix-colorizer",
-        "nixpkgs": "nixpkgs_5",
+        "nixpkgs": "nixpkgs_4",
         "snirid": "snirid",
         "wayland-pipewire-idle-inhibit": "wayland-pipewire-idle-inhibit"
       },
@@ -628,7 +612,7 @@
     },
     "phanes": {
       "inputs": {
-        "nixpkgs": "nixpkgs_6"
+        "nixpkgs": "nixpkgs_5"
       },
       "locked": {
         "lastModified": 1,
@@ -647,7 +631,7 @@
         "home-manager": "home-manager_2",
         "niri-personal": "niri-personal_2",
         "nix-colorizer": "nix-colorizer_2",
-        "nixpkgs": "nixpkgs_7",
+        "nixpkgs": "nixpkgs_6",
         "snirid": "snirid_2",
         "wayland-pipewire-idle-inhibit": "wayland-pipewire-idle-inhibit_2"
       },
@@ -741,7 +725,10 @@
     "stringifybot": {
       "inputs": {
         "bepis-bot": "bepis-bot",
-        "nixpkgs": "nixpkgs_4"
+        "nixpkgs": [
+          "durga",
+          "nixpkgs"
+        ]
       },
       "locked": {
         "lastModified": 1796055300,
