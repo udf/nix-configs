@@ -133,6 +133,15 @@ autoload edit-command-line; zle -N edit-command-line
 bindkey '^[e' edit-command-line
 zstyle :zle:edit-command-line editor nvim
 
+# insert last word of current buffer with ctrl+_
+insert-last-word-of-buffer() {
+  local words=(${(z)LBUFFER})
+  [[ -n "${words[-1]}" ]] && LBUFFER+=" ${(-)words[-1]}"
+  zle redisplay
+}
+zle -N insert-last-word-of-buffer
+bindkey '^_' insert-last-word-of-buffer
+
 # copy current command line to clipboard
 if (( $+commands[xclip] )); then
   CLIPCMD=(xclip -sel clip)
