@@ -23,6 +23,7 @@
     binwalk
     cloc
     sops
+    nvme-cli
 
     # tui
     nvtop
