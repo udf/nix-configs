@@ -12,8 +12,28 @@ let
     flavour = [ flavor ];
     accents = [ accent ];
   };
+  gtkThemePkg = pkgs.colloid-gtk-theme.override {
+    # theme: default, purple, pink, red, orange, yellow, green, teal, grey
+    themeVariants = [ "purple" ];
+    # color: dark (Mocha) or light (Latte)
+    colorVariants = [ "dark" ];
+    sizeVariants = [ "compact" ];
+    tweaks = [ "catppuccin" ];
+  };
+
+  gtkThemeNames = lib.filter (name: !lib.hasSuffix "dpi" name) (
+    builtins.attrNames (builtins.readDir "${gtkThemePkg}/share/themes")
+  );
+  gtkThemeName = builtins.elemAt gtkThemeNames 0;
 in
 {
+  assertions = [
+    {
+      assertion = builtins.length gtkThemeNames == 1;
+      message = "expected exactly one theme dir in ${gtkThemePkg}/share/themes, got: ${lib.concatStringsSep ", " gtkThemeNames}";
+    }
+  ];
+
   catppuccin = {
     kvantum = {
       enable = true;
@@ -52,16 +72,19 @@ in
     colorScheme = "dark";
     enable = true;
     theme = {
-      name = "catppuccin-${flavor}-${accent}-standard";
-      package = pkgs.catppuccin-gtk.override {
-        accents = [ accent ];
-        variant = flavor;
-      };
+      name = gtkThemeName;
+      package = gtkThemePkg;
     };
     gtk3 = {
       extraConfig.gtk-application-prefer-dark-theme = true;
     };
     gtk4.theme = config.gtk.theme;
+  };
+
+  xdg.configFile = {
+    "gtk-4.0/assets".source = "${gtkThemePkg}/share/themes/${gtkThemeName}/gtk-4.0/assets";
+    "gtk-4.0/gtk.css".source = "${gtkThemePkg}/share/themes/${gtkThemeName}/gtk-4.0/gtk.css";
+    "gtk-4.0/gtk-dark.css".source = "${gtkThemePkg}/share/themes/${gtkThemeName}/gtk-4.0/gtk-dark.css";
   };
 
   home.sessionVariables = {
