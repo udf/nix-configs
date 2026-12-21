@@ -6,6 +6,7 @@
   ...
 }:
 let
+  firefoxTheme = pkgs.callPackage ../packages/firefox-theme.nix { };
   mkPalette =
     blackBackground:
     let
@@ -53,7 +54,28 @@ let
       originalSources = catppuccin.packages.${hostPlatform};
       paletteSource = originalSources.palette.src or null;
 
-      sources = originalSources.overrideScope (
+      flavor = "mocha";
+      accent = "mauve";
+      palette = (lib.importJSON "${originalSources.palette}/palette.json").${flavor}.colors;
+      paletteHex = lib.mapAttrs (_name: color: color.hex) palette;
+
+      # regenerate the firefox theme from the (overridden) palette so it picks
+      # up e.g. the true-black base automatically
+      sourcesWithFirefox = firefoxTheme.mkFirefoxSources originalSources {
+        "${flavor}" = {
+          inherit paletteHex accent;
+          accents = [ accent ];
+          slotOverrides = {
+            icons = "text";
+            toolbar = "surface0";
+            tab_selected = "surface0";
+            popup_highlight_text = mkLight paletteHex.text;
+            popup_highlight = nix-colorizer.hex.blend paletteHex.surface1 paletteHex.surface2 0.5;
+          };
+        };
+      };
+
+      sources = sourcesWithFirefox.overrideScope (
         _final: prev: {
           palette =
             pkgs.runCommand "catppuccin-palette-overridden"
@@ -83,10 +105,6 @@ let
         }
       );
 
-      flavor = "mocha";
-      accent = "mauve";
-      palette = (lib.importJSON "${sources.palette}/palette.json").${flavor}.colors;
-      paletteHex = lib.mapAttrs (_name: color: color.hex) palette;
       paletteHexExtra = lib.listToAttrs (
         map
           (name: {
