@@ -73,4 +73,9 @@ in
         "[" = "multiply speed ${toString (1.0 / cuberoot2)}";
       };
   };
+
+  programs.zsh.shellAliases = {
+    mpva = "mpv --no-video";
+    mpvas = "mpv --no-video --shuffle";
+  };
 }

@@ -27,6 +27,10 @@
           HDMI1 = "0x11";
           HDMI2 = "0x12";
         };
+
+    programs.zsh.shellAliases = {
+      dell_S2721DGF_brightness = "ddcutil --model 'DELL S2721DGF' setvcp 10";
+    };
   };
 
   hardware.i2c.enable = true;
