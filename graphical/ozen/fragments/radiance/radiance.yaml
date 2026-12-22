@@ -17,10 +17,9 @@ defaults:
   ttl: 5m
   park: unload
 
-groups:
-  card0:
-    exclusive:
-      [qwen4-iq3r-s-256k, qwen4-iq3r-s-512k, qwen4-iq4r-256k, qwen4-iq4r-512k]
+# groups:
+#   card0:
+#     exclusive: [qwen4-iq3r-s-256k]
 
 x-qwen4-base: &qwen4-base
   tp: 1
@@ -57,26 +56,8 @@ x-qwen4-base: &qwen4-base
     preserve_thinking: true
 
 models:
-  qwen4-iq3r-s-256k:
-    <<: *qwen4-base
-    model: /models/qwen4-35b-a3b-iq3r-s-v4-df2-1215.rad
-    max-model-len: 262144
-    host-pool-mib: 15360
-
-  qwen4-iq3r-s-512k:
-    <<: *qwen4-base
-    model: /models/qwen4-35b-a3b-iq3r-s-v4-df2-1215.rad
-    max-model-len: 524288
-    host-pool-mib: 20480
-
   qwen4-iq4r-256k:
     <<: *qwen4-base
     model: /models/qwen4-35b-a3b-iq4r-v4-df2-1215.rad
     max-model-len: 262144
     host-pool-mib: 15360
-
-  qwen4-iq4r-512k:
-    <<: *qwen4-base
-    model: /models/qwen4-35b-a3b-iq4r-v4-df2-1215.rad
-    max-model-len: 524288
-    host-pool-mib: 20480
