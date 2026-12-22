@@ -57,7 +57,9 @@ let
       flavor = "mocha";
       accent = "mauve";
       palette = (lib.importJSON "${originalSources.palette}/palette.json").${flavor}.colors;
-      paletteHex = lib.mapAttrs (_name: color: color.hex) palette;
+      # upstream palette so firefox theming sees unmodified colors; overrides re-applied for consumers
+      flavorOverrides = prefixedColorOverrides.${flavor} or { };
+      paletteHex = (lib.mapAttrs (_name: color: color.hex) palette) // flavorOverrides;
 
       # regenerate the firefox theme from the (overridden) palette so it picks
       # up e.g. the true-black base automatically
