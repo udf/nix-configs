@@ -14,16 +14,18 @@
       url = "github:udf/snirid";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # Untrusted sources
-    catppuccin = {
-      url = "github:catppuccin/nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     niri-personal = {
       url = "github:udf/niri/personal";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Third party sources
+    catppuccin = {
+      url = "github:catppuccin/nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Untrusted sources
     wayland-pipewire-idle-inhibit = {
       # MARK: pinned version
       url = "github:rafaelrc7/wayland-pipewire-idle-inhibit/948aa87003f6c94080650804a6974182e5948ca1";
