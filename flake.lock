@@ -11,7 +11,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-N4+TW6QxKfuz9zkW+gig8EM+BF9YxuXroFL6pDiEqCc=",
+        "narHash": "sha256-KJBPb51g474FGiJcIUfZq94eXTM7Wpto+7ZScPEGnKc=",
         "path": "./headless/ananke",
         "type": "path"
       },
@@ -133,11 +133,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797831594,
-        "narHash": "sha256-g3pRPnE1Tp53eoaaEpDQSryDX2CSKh25rW2f+Hz+l78=",
+        "lastModified": 1797949780,
+        "narHash": "sha256-XwF3dhY89Ztg4EbR8qpMmMKSh+DkQxdv7xvbB/QtM/w=",
         "owner": "nix-community",
         "repo": "disko",
-        "rev": "3e14a26897708a94c42a5ffdf1a5b5b20a46138f",
+        "rev": "2e99380b326b8007a24c3ab27551a9de8c652e1c",
         "type": "github"
       },
       "original": {
@@ -182,7 +182,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-PTuTLn0YwGfWeqig3ntfGDgy7jMHfRHPmnUzCGnjslY=",
+        "narHash": "sha256-6d07DavxENNQMzpzc3OQz5KwzXtePbA0vByfiis4xzQ=",
         "path": "./headless/durga",
         "type": "path"
       },
@@ -620,7 +620,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-VbSyCIk7UarsuDPILxhe6N2C27x6vC7QWfpxTFj1byg=",
+        "narHash": "sha256-vUbduhOrOMwbZpuX1o5xBQYKgu/Vl2uLwN6Bx7SNBe8=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -635,7 +635,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-hLm/RF6KOoFiioxlULej8fz+CWu17uXq45litQ+XfYc=",
+        "narHash": "sha256-fBy73xLhU/CtnOqBx6HH/GT4qcvnUFwSUlt4h7lzynA=",
         "path": "./headless/phanes",
         "type": "path"
       },
