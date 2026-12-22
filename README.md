@@ -62,14 +62,11 @@ common/               fragments and modules shared by every host
 graphical/            desktop machines and home-manager configs
   _common/            shared graphical fragments/modules/packages
   _home-manager/      per-host home-manager configs
-    _common/          shared configs for non-NixOS* and NixOS systems
-    _common-nixos/    shared configs for NixOS systems
+    _common/          shared home-manager configs
   {host}/             per-host NixOS configs
 headless/             servers
   _common/            shared headless fragments/modules/packages
   {host}/             per-host NixOS configs
-
-*Note: will be removed soon
 ```
 
 Fragments and modules are "autoloaded" from the

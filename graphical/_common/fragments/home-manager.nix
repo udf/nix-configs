@@ -26,8 +26,6 @@ in
       imports = listImportables [
         (inputs.self + /graphical/_home-manager/_common/fragments)
         (inputs.self + /graphical/_home-manager/_common/modules)
-        (inputs.self + /graphical/_home-manager/_common-nixos/fragments)
-        (inputs.self + /graphical/_home-manager/_common-nixos/modules)
         (inputs.self + /graphical/_home-manager/${hostName}/fragments)
       ];
 
