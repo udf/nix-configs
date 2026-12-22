@@ -70,6 +70,7 @@ let
           slotOverrides = {
             icons = "text";
             toolbar = "surface0";
+            frame = "mantle";
             tab_selected = "surface0";
             popup_highlight_text = mkLight paletteHex.text;
             popup_highlight = nix-colorizer.hex.blend paletteHex.surface1 paletteHex.surface2 0.5;
