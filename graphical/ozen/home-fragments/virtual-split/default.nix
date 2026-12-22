@@ -84,13 +84,33 @@ in
 {
   hardware.firmware = [ splitEdid ];
 
+  security.wrappers.wl-mirror =
+    let
+      wl-mirror-highprio = pkgs.wl-mirror.overrideAttrs (old: {
+        # Request a high-priority GL context (EGL_IMG_context_priority) so the GPU
+        # driver schedules wl-mirror's render work ahead of normal-priority clients.
+        # EGL_CONTEXT_PRIORITY_LEVEL_IMG = 0x3100
+        # EGL_CONTEXT_PRIORITY_HIGH_IMG  = 0x3101
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace src/egl.c \
+            --replace-fail "EGL_CONTEXT_MINOR_VERSION, 0," "EGL_CONTEXT_MINOR_VERSION, 0, 0x3100, 0x3101,"
+        '';
+      });
+    in
+    {
+      owner = "root";
+      group = "root";
+      capabilities = "cap_sys_nice+ep";
+      source = "${wl-mirror-highprio}/bin/wl-mirror";
+    };
+
   boot.kernelParams = [
     "drm.edid_firmware=${virtual.bottom.port}:edid/virtual-split-edid,${virtual.top.port}:edid/virtual-split-edid"
     "video=${virtual.bottom.port}:e"
     "video=${virtual.top.port}:e"
   ];
 
-  home-manager.owner = { config, ... }: {
+  home-manager.owner = { osConfig, config, ... }: {
     custom.niri.extraConfigFiles = [
       (pkgs.writeTextFile {
         name = "tv-virtual-split.kdl";
@@ -124,7 +144,7 @@ in
         getCommand =
           { port, windowName }:
           lib.escapeShellArgs [
-            (lib.getExe pkgs.wl-mirror)
+            "${osConfig.security.wrapperDir}/${osConfig.security.wrappers.wl-mirror.program}"
             "--scaling"
             "nearest"
             "--backend"

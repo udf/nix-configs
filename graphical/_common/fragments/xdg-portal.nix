@@ -1,4 +1,4 @@
-{ pkgs, ... }: {
+{ pkgs, lib, ... }: {
   xdg.portal = {
     enable = true;
     xdgOpenUsePortal = true;
@@ -15,7 +15,12 @@
         ];
       };
       niri = {
-        default = [ "kde" ];
+        # mkForce: replaces programs.niri's [gnome gtk]; kde first, others kept as fallbacks
+        default = lib.mkForce [
+          "kde"
+          "gnome"
+          "gtk"
+        ];
         "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
         "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
       };

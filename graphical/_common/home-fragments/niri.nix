@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 let
   niriPkg = config.home-manager.owner.wayland.windowManager.niri.package;
 in
@@ -8,6 +8,17 @@ in
       enable = true;
     };
   };
+
+  systemd.packages = [
+    (pkgs.writeTextDir "lib/systemd/user/niri.service.d/priority.conf" ''
+      [Service]
+      Nice=-10
+      CPUWeight=500
+    '')
+  ];
+
+  programs.niri.enable = true;
+  programs.niri.package = niriPkg;
 
   services.displayManager = {
     defaultSession = "niri";
