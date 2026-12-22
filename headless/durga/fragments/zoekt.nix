@@ -53,6 +53,14 @@ in
         repoName = "nix-math";
         branches = [ "master" ];
       };
+      # zfs
+      "https://github.com/openzfs/zfs" = {
+        repoName = "zfs";
+        branches = [
+          # MARK: pinned version
+          "zfs-2.4-release"
+        ];
+      };
 
       # host specific
       # durga
@@ -63,6 +71,15 @@ in
       # ananke
       "https://github.com/nvmd/nixos-raspberrypi" = {
         repoName = "nixos-raspberrypi";
+        branches = [ "main" ];
+      };
+      # ozen
+      "https://github.com/nix-community/disko" = {
+        repoName = "disko";
+        branches = [ "master" ];
+      };
+      "https://github.com/numtide/disko-zfs" = {
+        repoName = "disko-zfs";
         branches = [ "main" ];
       };
 
