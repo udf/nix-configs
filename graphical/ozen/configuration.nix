@@ -1,10 +1,11 @@
 {
+  inputs,
   ...
 }:
 
 {
   imports = [
-    # Include the results of the hardware scan.
+    inputs.disko-zfs.nixosModules.default
     ./hardware-configuration.nix
     ../_autoload.nix
   ];

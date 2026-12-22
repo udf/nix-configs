@@ -6,6 +6,11 @@ in
 {
   boot.zfs.extraPools = [ "booty" ];
 
+  disko.zfs.settings.ignoredDatasets = [
+    "booty"
+    "booty/*"
+  ];
+
   services.smartd.devices = [
     {
       device = "/dev/disk/by-id/ata-ST8000DM004-2CX188_WCT443M2";

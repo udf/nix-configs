@@ -6,6 +6,7 @@
 {
   imports = [
     (modulesPath + "/installer/scan/not-detected.nix")
+    ./bathwater.nix # root pool
   ];
 
   boot.initrd.availableKernelModules = [
@@ -37,49 +38,6 @@
       "dmask=0022"
       "nofail"
     ];
-  };
-
-  fileSystems."/" = {
-    device = "bathwater/soap/root";
-    fsType = "zfs";
-  };
-  fileSystems."/nix" = {
-    device = "bathwater/soap/nix";
-    fsType = "zfs";
-  };
-  fileSystems."/tmp" = {
-    device = "bathwater/soap/tmp";
-    fsType = "zfs";
-  };
-  fileSystems."/arch" = {
-    device = "bathwater/soap/arch";
-    fsType = "zfs";
-  };
-  fileSystems."/syncthing" = {
-    device = "bathwater/soap/syncthing";
-    fsType = "zfs";
-  };
-
-  fileSystems."/downloads" = {
-    device = "bathwater/faucet/downloads";
-    fsType = "zfs";
-  };
-  fileSystems."/games" = {
-    device = "bathwater/faucet/games";
-    fsType = "zfs";
-  };
-  fileSystems."/models" = {
-    device = "bathwater/faucet/models";
-    fsType = "zfs";
-  };
-
-  fileSystems."/home" = {
-    device = "bathwater/ducks/home";
-    fsType = "zfs";
-  };
-  fileSystems."/var" = {
-    device = "bathwater/ducks/var";
-    fsType = "zfs";
   };
 
   swapDevices = [ ];
