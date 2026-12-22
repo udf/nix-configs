@@ -3,9 +3,11 @@
 NixOS and home-manager configurations for my machines: dedicated servers, VPSes,
 Raspberry Pis, a desktop, a laptop, and the odd free-tier VM. If you steal anything from here then you owe me a coffee.
 
-<small>Git? Crypted.  
+<sup>Nix? Flaked.  
 Fops? Sopped.  
-Hotel? Trivago.</small>
+Git? Crypted.  
+Hotel? Trivago.
+</sup>
 
 ## Hosts
 
@@ -45,7 +47,7 @@ Skiddies (yes, the one reading this), please don't ruin this for us.
 
 ### phanes (2024-12-06 - present)
 
-Thinkpad rescued from e-waste. Only useful as a headless server as it lacks a keyboard and battery.
+Thinkpad x390 rescued from e-waste. Only useful as a headless server as it lacks a keyboard and battery.
 
 ### riko (2026-02-08 - present)
 
@@ -60,7 +62,7 @@ common/               fragments and modules shared by every host
 graphical/            desktop machines and home-manager configs
   _common/            shared graphical fragments/modules/packages
   _home-manager/      per-host home-manager configs
-    _common/          shared configs for non-NixOS and NixOS systems*
+    _common/          shared configs for non-NixOS* and NixOS systems
     _common-nixos/    shared configs for NixOS systems
   {host}/             per-host NixOS configs
 headless/             servers
