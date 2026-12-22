@@ -24,6 +24,9 @@
     phanes.url = "path:./headless/phanes";
     riko.url = "path:./graphical/riko";
     ozen.url = "path:./graphical/ozen";
+
+    durga.inputs.arion.inputs.flake-parts.follows = "flake-parts";
+    ozen.inputs.disko-zfs.inputs.flake-parts.follows = "flake-parts";
   };
 
   outputs =
