@@ -68,6 +68,10 @@
     device = "bathwater/faucet/games";
     fsType = "zfs";
   };
+  fileSystems."/models" = {
+    device = "bathwater/faucet/models";
+    fsType = "zfs";
+  };
 
   fileSystems."/home" = {
     device = "bathwater/ducks/home";

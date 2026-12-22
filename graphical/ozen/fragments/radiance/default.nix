@@ -38,7 +38,7 @@ in
     restartTriggers = [ config.sops.secrets."radiance-env".path ];
     unitConfig = {
       RequiresMountsFor = [
-        "/downloads/models"
+        "/models"
         stateDir
       ];
     };
@@ -75,7 +75,7 @@ in
       ];
 
       volumes = [
-        "/downloads/models:/models:ro"
+        "/models:/models:ro"
         "${configPath}:/etc/radiance/radiance.yaml:ro"
         "${stateDir}/state:/state:rw"
       ];
