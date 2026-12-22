@@ -13,6 +13,7 @@ keys:
   - &host_durga age1wxrwyk7wq249vvhcuusqe6w7tvm73jjkm80gmqg99cwzgzwusunqvpfgjn
   - &host_phanes age1rn7cpqtmrjttz23eatcjcwkruxflr7pushxn06z7fwy0hnccpexss0epd0
   - &host_ozen age10mt75zl2ue9fp85a5tp07vxsmnhjamvajzjkz7w9cc28vk7e73lqzg9ly5
+  - &host_riko age1dau6sk3wqejazc32m7adcrrrfec6jr75q40m34sgtzh5cj5jw3eqqgr2mt
 creation_rules:
   # binary format: one file per secret, encrypted for admin + owning host.
   # To add a new secret (or replace an existing one), encrypt the plaintext
@@ -44,3 +45,16 @@ creation_rules:
           - *admin_sam
           - *admin_sam_laptop
           - *host_ozen
+  - path_regex: graphical/riko/secrets/.*$
+    key_groups:
+      - age:
+          - *admin_sam
+          - *admin_sam_laptop
+          - *host_riko
+  - path_regex: graphical/secrets/.*$
+    key_groups:
+      - age:
+          - *admin_sam
+          - *admin_sam_laptop
+          - *host_ozen
+          - *host_riko

@@ -5,6 +5,11 @@
     ../_autoload.nix
   ];
 
+  custom.sops.secretDir = builtins.path {
+    path = ./secrets;
+    name = "host-secrets";
+  };
+
   boot = {
     loader = {
       efi.canTouchEfiVariables = true;
