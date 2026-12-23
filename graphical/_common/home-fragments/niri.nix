@@ -17,8 +17,11 @@ in
     '')
   ];
 
-  programs.niri.enable = true;
-  programs.niri.package = niriPkg;
+  programs.niri = {
+    enable = true;
+    package = niriPkg;
+    useNautilus = false;
+  };
 
   services.displayManager = {
     defaultSession = "niri";

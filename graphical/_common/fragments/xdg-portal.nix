@@ -21,6 +21,7 @@
           "gnome"
           "gtk"
         ];
+        "org.freedesktop.impl.portal.FileChooser" = lib.mkForce "kde";
         "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
         "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
       };
