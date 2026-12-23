@@ -29,6 +29,8 @@ x-qwen4-base: &qwen4-base
   checkpoint-interval: 4096
   checkpoint-slots: 32
   draft-coupling: on
+  draft-depth0: on
+  draft-hybrid: on
   draft-window: adaptive
   embedding-placement: ram
   expert-stats: /state/expert_stats.json
