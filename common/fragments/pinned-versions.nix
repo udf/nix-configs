@@ -12,7 +12,7 @@
       suwayomi-tachidesk = "ghcr.io/suwayomi/tachidesk:v2.4.2512";
       szuru-postgres = "docker.io/postgres:16-alpine";
       frigate = "ghcr.io/blakeblackshear/frigate:0.18.4";
-      radiance = "docker.io/stilldeadcode/radiance:2.10.0";
+      radiance = "docker.io/stilldeadcode/radiance:2.12.1";
     };
     programs = {
       nicotine-plus = "3.3.11";
