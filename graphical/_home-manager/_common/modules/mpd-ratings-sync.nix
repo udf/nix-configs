@@ -80,10 +80,6 @@ in
             ExecStart = lib.getExe' pkg "dump_ratings.py";
             WorkingDirectory = cfg.ratingsDBDir;
           };
-
-          Install = {
-            WantedBy = [ "default.target" ];
-          };
         };
 
         mpd-ratings-load = {
@@ -97,10 +93,6 @@ in
             Type = "oneshot";
             ExecStart = lib.getExe' pkg "load_ratings.py";
             WorkingDirectory = cfg.ratingsDBDir;
-          };
-
-          Install = {
-            WantedBy = [ "default.target" ];
           };
         };
       };

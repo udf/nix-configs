@@ -18,10 +18,6 @@ in
         After = [ "syncthing.service" ];
       };
 
-      Install = {
-        WantedBy = [ "default.target" ];
-      };
-
       Service = {
         Type = "oneshot";
         ExecStart = pkgs.writeShellScript "syncthing-autopause.sh" ''
