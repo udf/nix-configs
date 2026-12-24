@@ -31,6 +31,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.disko.follows = "disko";
     };
+    guesthouse = {
+      url = "github:ruxnlabs/guesthouse";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     # Untrusted sources
     wayland-pipewire-idle-inhibit = {

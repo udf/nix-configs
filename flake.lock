@@ -268,6 +268,27 @@
         "type": "github"
       }
     },
+    "guesthouse": {
+      "inputs": {
+        "nixpkgs": [
+          "ozen",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798055927,
+        "narHash": "sha256-UBM2F8r+zS8zzgK3v4eiO+nOwyqe4lJ+SVLPS/LsKFI=",
+        "owner": "ruxnlabs",
+        "repo": "guesthouse",
+        "rev": "9263432555ae09a182df2feef0a6e9be73dfd985",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ruxnlabs",
+        "repo": "guesthouse",
+        "type": "github"
+      }
+    },
     "haskell-flake": {
       "locked": {
         "lastModified": 1776367004,
@@ -611,6 +632,7 @@
         "catppuccin": "catppuccin",
         "disko": "disko",
         "disko-zfs": "disko-zfs",
+        "guesthouse": "guesthouse",
         "home-manager": "home-manager",
         "niri-personal": "niri-personal",
         "nix-colorizer": "nix-colorizer",
@@ -620,7 +642,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-2DkmhJnAYSdBOowxyo/m2usGWX5gKcycVTSt8TPlj+o=",
+        "narHash": "sha256-u/GkxSO1teVOuTR6lE3G0tfwiUAo8qKoFVwj+Ps9UOA=",
         "path": "./graphical/ozen",
         "type": "path"
       },
