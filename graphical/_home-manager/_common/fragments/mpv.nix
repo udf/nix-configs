@@ -27,6 +27,9 @@ in
     };
 
     config = {
+      "autofit-larger" = "99%x95%";
+      "auto-window-resize" = "no";
+
       "term-playing-msg" = "'[\${playlist-pos-1}/\${playlist-count}] \${media-title}'";
 
       "vo" = "gpu-next";
@@ -78,4 +81,16 @@ in
     mpva = "mpv --no-video";
     mpvas = "mpv --no-video --shuffle";
   };
+
+  custom.niri.extraConfigFiles = [
+    (pkgs.writeTextFile {
+      name = "window-rules-mpv.kdl";
+      text = ''
+        window-rule {
+          match app-id="mpv"
+          default-column-width {}
+        }
+      '';
+    })
+  ];
 }
