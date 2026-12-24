@@ -46,6 +46,16 @@
     sync = "disabled";
   };
 
+  fileSystems."/vm-images" = {
+    device = "bathwater/soap/vm-images";
+    fsType = "zfs";
+  };
+  disko.zfs.settings.datasets."bathwater/soap/vm-images".properties = {
+    mountpoint = "legacy";
+    recordsize = "64K";
+    primarycache = "metadata";
+  };
+
   # to be removed
   fileSystems."/arch" = {
     device = "bathwater/soap/arch";
