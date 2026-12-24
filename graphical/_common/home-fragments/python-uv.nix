@@ -137,6 +137,7 @@ in
           run() { "$@"; }
           VERBOSE_ARG=""
           ${replaceUvActivationPkg config.home-manager.owner.home.activation.uvTool.data}
+          ${lib.getExe uvPkg} cache prune
         '';
       };
     };
