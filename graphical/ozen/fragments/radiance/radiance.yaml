@@ -43,19 +43,19 @@ x-qwen4-base: &qwen4-base
   prefix-resume: nearest
   reasoning-effort-map: { medium: high, max: xhigh }
   reasoning-effort-budgets:
-    low: { min-tokens: 64, max-tokens: 1024 }
-    high: { min-tokens: 512, max-tokens: 8192 }
-    xhigh: { min-tokens: 1024, max-tokens: 16384 }
+    low: { min-tokens: 0, max-tokens: 1024 }
+    high: { min-tokens: 0, max-tokens: 8192 }
+    xhigh: { min-tokens: 0, max-tokens: 16384 }
   state-cache-dtype: f32
   vision-tower-placement: ram
-  temp: 1.0
+  temp: 0.2
   top-p: 0.95
   top-k: 20
   min-p: 0.01
-  presence-penalty: 1.5
+  presence-penalty: 0.0
   chat-template-kwargs:
-    preserve_reasoning: true
-    preserve_thinking: true
+    preserve_reasoning: false
+    preserve_thinking: false
 
 models:
   qwen4-iq4r-256k:
