@@ -110,11 +110,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798055927,
-        "narHash": "sha256-UBM2F8r+zS8zzgK3v4eiO+nOwyqe4lJ+SVLPS/LsKFI=",
+        "lastModified": 1798071823,
+        "narHash": "sha256-SY6d6SHwbERf/LpTadhojmC8aQKE3GHxkMiZ+MhxeuY=",
         "owner": "ruxnlabs",
         "repo": "guesthouse",
-        "rev": "9263432555ae09a182df2feef0a6e9be73dfd985",
+        "rev": "80e7209c4112e4fef35c5684b0bd5de87fc45227",
         "type": "github"
       },
       "original": {

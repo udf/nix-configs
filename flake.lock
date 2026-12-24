@@ -276,11 +276,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798055927,
-        "narHash": "sha256-UBM2F8r+zS8zzgK3v4eiO+nOwyqe4lJ+SVLPS/LsKFI=",
+        "lastModified": 1798071823,
+        "narHash": "sha256-SY6d6SHwbERf/LpTadhojmC8aQKE3GHxkMiZ+MhxeuY=",
         "owner": "ruxnlabs",
         "repo": "guesthouse",
-        "rev": "9263432555ae09a182df2feef0a6e9be73dfd985",
+        "rev": "80e7209c4112e4fef35c5684b0bd5de87fc45227",
         "type": "github"
       },
       "original": {
@@ -642,7 +642,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-u/GkxSO1teVOuTR6lE3G0tfwiUAo8qKoFVwj+Ps9UOA=",
+        "narHash": "sha256-cNCB4YdbbmktnMfwJQu/cDcZO5ktUyYyyykmPFCHZnY=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -678,7 +678,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-v1qm2NnlSrm5qROrgOCBCBUNbtvAYGTN9S96t9x97Xw=",
+        "narHash": "sha256-J84ths61mJk3I+GX52sM7wL5cjl+U04g7x29ioePMZM=",
         "path": "./graphical/riko",
         "type": "path"
       },
