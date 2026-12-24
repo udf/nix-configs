@@ -82,6 +82,10 @@ in
         repoName = "disko-zfs";
         branches = [ "main" ];
       };
+      "https://github.com/ruxnlabs/guesthouse" = {
+        repoName = "guesthouse";
+        branches = [ "main" ];
+      };
 
       # graphical
       "https://github.com/catppuccin/nix" = {
