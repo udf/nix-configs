@@ -8,6 +8,7 @@ binds {
 
   Mod+Ctrl+R { switch-preset-window-height; }
   Mod+Ctrl+Shift+R { reset-window-height; }
+  Mod+Alt+R { set-window-height "100%"; }
 
   Mod+F { maximize-column; }
   Mod+Shift+F { maximize-window-to-edges; }
