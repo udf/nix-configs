@@ -22,7 +22,7 @@ in
 
     # binds-programs.kdl
     (hmRootPath + "/_common/fragments/alacritty.nix")
-    (hmRootPath + "/_common/fragments/pcmanfm-qt.nix")
+    (hmRootPath + "/_common/fragments/pcmanfm-qt")
     (hmRootPath + "/_common/fragments/firefox.nix")
     (hmRootPath + "/_common/fragments/fuzzel.nix")
   ];

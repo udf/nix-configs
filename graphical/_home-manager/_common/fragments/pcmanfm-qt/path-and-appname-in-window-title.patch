@@ -1,0 +1,35 @@
+diff --git a/pcmanfm/main-win.ui b/pcmanfm/main-win.ui
+index b588dcd..67d5774 100644
+--- a/pcmanfm/main-win.ui
++++ b/pcmanfm/main-win.ui
+@@ -11,7 +11,7 @@
+    </rect>
+   </property>
+   <property name="windowTitle">
+-   <string>File Manager</string>
++   <string>PCManFM-Qt: File Manager</string>
+   </property>
+   <property name="windowIcon">
+    <iconset theme="pcmanfm-qt"/>
+diff --git a/pcmanfm/mainwindow.cpp b/pcmanfm/mainwindow.cpp
+index 49c2b76..6b36a26 100644
+--- a/pcmanfm/mainwindow.cpp
++++ b/pcmanfm/mainwindow.cpp
+@@ -1590,7 +1590,7 @@ void MainWindow::updateUIForCurrentPage(bool setFocus) {
+     TabPage* tabPage = currentPage();
+ 
+     if(tabPage) {
+-        setWindowTitle(tabPage->title());
++        setWindowTitle(QStringLiteral("PCManFM-Qt: ") + tabPage->pathName());
+         if(splitView_) {
+             if(Fm::PathBar* pathBar = qobject_cast<Fm::PathBar*>(activeViewFrame_->getTopBar())) {
+                 pathBar->setPath(tabPage->path());
+@@ -1705,7 +1705,7 @@ void MainWindow::onTabPageTitleChanged() {
+ 
+         if(viewFrame == activeViewFrame_) {
+             if(tabPage == currentPage()) {
+-                setWindowTitle(tabPage->title());
++                setWindowTitle(QStringLiteral("PCManFM-Qt: ") + tabPage->pathName());
+ 
+                 // Since TabPage::titleChanged is emitted on changing directory,
+                 // the enabled state of some actions should be updated here

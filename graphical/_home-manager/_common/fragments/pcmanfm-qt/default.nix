@@ -1,7 +1,9 @@
 { lib, pkgs, ... }:
 {
   home.packages = with pkgs; [
-    pcmanfm-qt
+    (pcmanfm-qt.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./path-and-appname-in-window-title.patch ];
+    }))
     lxmenu-data
     shared-mime-info
     kdePackages.qtsvg
