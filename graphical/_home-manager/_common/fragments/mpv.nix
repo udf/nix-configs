@@ -29,6 +29,7 @@ in
     config = {
       "autofit-larger" = "99%x95%";
       "auto-window-resize" = "no";
+      "keepaspect-window" = "no";
 
       "term-playing-msg" = "'[\${playlist-pos-1}/\${playlist-count}] \${media-title}'";
 
@@ -88,7 +89,7 @@ in
       text = ''
         window-rule {
           match app-id="mpv"
-          default-column-width {}
+          default-window-height { proportion 1.0; }
         }
       '';
     })
