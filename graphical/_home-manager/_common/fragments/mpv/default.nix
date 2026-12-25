@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, customUtils, ... }:
 let
   # https://github.com/po5/thumbfast/pull/173
   thumbfastPkg = pkgs.mpvScripts.thumbfast.overrideAttrs (_old: {
@@ -12,6 +12,8 @@ let
   });
 in
 {
+  imports = builtins.filter (p: p != ./default.nix) (customUtils.listImportable ./.);
+
   programs.mpv = {
     enable = true;
 
@@ -75,6 +77,8 @@ in
 
         "]" = "multiply speed ${toString cuberoot2}";
         "[" = "multiply speed ${toString (1.0 / cuberoot2)}";
+
+        "Alt+f" = "cycle keepaspect-window; no-osd set window-scale \${current-window-scale}";
       };
   };
 
