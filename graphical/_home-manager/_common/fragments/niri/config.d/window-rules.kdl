@@ -5,6 +5,8 @@ window-rule {
 window-rule {
   match app-id=r#"org.freedesktop.impl.portal.desktop.kde$"#
   open-floating true
+  min-width 1024
+  min-height 800
 }
 
 window-rule {
