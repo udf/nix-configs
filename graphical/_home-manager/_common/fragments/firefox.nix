@@ -33,5 +33,13 @@
         }
       '';
     })
+    (pkgs.writeTextFile {
+      name = "binds-firefox.kdl";
+      text = ''
+        binds {
+          Mod+N hotkey-overlay-title="Run: firefox" { spawn "firefox"; }
+        }
+      '';
+    })
   ];
 }

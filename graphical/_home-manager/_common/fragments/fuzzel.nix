@@ -1,4 +1,4 @@
-{ osConfig, ... }: {
+{ osConfig, pkgs, ... }: {
   imports = [ ./alacritty.nix ];
 
   programs.fuzzel = {
@@ -17,4 +17,15 @@
     enable = true;
     inherit (osConfig.custom.catppuccin) flavor accent;
   };
+
+  custom.niri.extraConfigFiles = [
+    (pkgs.writeTextFile {
+      name = "binds-fuzzel.kdl";
+      text = ''
+        binds {
+          Mod+D hotkey-overlay-title="Run: fuzzel" { spawn "fuzzel"; }
+        }
+      '';
+    })
+  ];
 }

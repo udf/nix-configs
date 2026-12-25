@@ -16,4 +16,15 @@
       ${pkgs.crudini}/bin/crudini --set "$conf" Thumbnail MaxThumbnailFileSize ${toString (1024 * 1024 * 1)}
     fi
   '';
+
+  custom.niri.extraConfigFiles = [
+    (pkgs.writeTextFile {
+      name = "binds-pcmanfm-qt.kdl";
+      text = ''
+        binds {
+          Mod+B hotkey-overlay-title="Run: pcmanfm-qt" { spawn "pcmanfm-qt"; }
+        }
+      '';
+    })
+  ];
 }

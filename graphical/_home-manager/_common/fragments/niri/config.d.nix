@@ -19,12 +19,6 @@ in
   imports = [
     # binds-fn-mediakeys.kdl
     (hmRootPath + "/_common/fragments/playerctld.nix")
-
-    # binds-programs.kdl
-    (hmRootPath + "/_common/fragments/alacritty.nix")
-    (hmRootPath + "/_common/fragments/pcmanfm-qt")
-    (hmRootPath + "/_common/fragments/firefox.nix")
-    (hmRootPath + "/_common/fragments/fuzzel.nix")
   ];
 
   custom.niri.extraConfigFiles = lib.mkOrder 100 kdlPaths;

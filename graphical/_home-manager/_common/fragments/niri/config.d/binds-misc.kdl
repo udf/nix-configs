@@ -1,4 +1,6 @@
 binds {
+  Mod+L hotkey-overlay-title="Lock the Screen" { spawn "loginctl" "lock-session"; }
+
   Mod+Shift+Slash { show-hotkey-overlay; }
 
   Mod+Shift+S { screenshot; }

@@ -39,5 +39,13 @@ in
         }
       '';
     })
+    (pkgs.writeTextFile {
+      name = "binds-alacritty.kdl";
+      text = ''
+        binds {
+          Mod+C hotkey-overlay-title="Run: alacritty" { spawn "alacritty"; }
+        }
+      '';
+    })
   ];
 }
