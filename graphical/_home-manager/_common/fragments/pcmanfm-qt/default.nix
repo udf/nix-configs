@@ -19,8 +19,19 @@
 
   custom.niri.extraConfigFiles = [
     (pkgs.writeTextFile {
-      name = "binds-pcmanfm-qt.kdl";
+      name = "pcmanfm-qt.kdl";
       text = ''
+        // float all windows except for main browser windows
+        window-rule {
+          match app-id=r#"^pcmanfm-qt$"#
+          open-floating true
+        }
+
+        window-rule {
+          match app-id=r#"^pcmanfm-qt$"# title=r#"^PCManFM-Qt: "#
+          open-floating false
+        }
+
         binds {
           Mod+B hotkey-overlay-title="Run: pcmanfm-qt" { spawn "pcmanfm-qt"; }
         }
