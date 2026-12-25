@@ -65,6 +65,7 @@ in
       daemonSettings = {
         Definition = {
           dbpurgeage = "99y";
+          loglevel = "DEBUG";
         };
       };
       jails.sshd.settings = {
