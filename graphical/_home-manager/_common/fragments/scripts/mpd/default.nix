@@ -15,6 +15,7 @@ let
         version = "0.1";
         src = ./.;
         format = "other";
+        dontCheckPythonMetadata = true;
         propagatedBuildInputs = [ ps.python-mpd2 ];
         installPhase = ''
           mkdir -p "$out/${python3.sitePackages}"

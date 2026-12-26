@@ -15,7 +15,7 @@
     e2fsprogs
     evtest
     gifsicle
-    gifski
+    (pkgs.callPackage ../packages/gifski.nix { })
     hdparm
     hyperfine
     imagemagickBig
