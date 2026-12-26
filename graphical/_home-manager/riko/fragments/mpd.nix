@@ -6,7 +6,6 @@
 {
   home.packages = with pkgs; [
     mpc
-    cantata
   ];
 
   services.mpd = {

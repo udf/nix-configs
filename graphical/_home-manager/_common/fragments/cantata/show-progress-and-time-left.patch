@@ -1,0 +1,95 @@
+diff --git a/gui/mainwindow.cpp b/gui/mainwindow.cpp
+index c337f8d1..88798235 100644
+--- a/gui/mainwindow.cpp
++++ b/gui/mainwindow.cpp
+@@ -821,7 +821,7 @@ MainWindow::MainWindow(QWidget* parent)
+ 	connect(this, SIGNAL(setDetails(const MPDConnectionDetails&)), MPDConnection::self(), SLOT(setDetails(const MPDConnectionDetails&)));
+ 	connect(this, SIGNAL(setPriority(const QList<qint32>&, quint8, bool)), MPDConnection::self(), SLOT(setPriority(const QList<qint32>&, quint8, bool)));
+ 	connect(this, SIGNAL(addSongsToPlaylist(const QString&, const QStringList&)), MPDConnection::self(), SLOT(addToPlaylist(const QString&, const QStringList&)));
+-	connect(PlayQueueModel::self(), SIGNAL(statsUpdated(int, quint32)), this, SLOT(updatePlayQueueStats(int, quint32)));
++	connect(PlayQueueModel::self(), SIGNAL(statsUpdated(int, quint32, int)), this, SLOT(updatePlayQueueStats(int, quint32, int)));
+ 	connect(PlayQueueModel::self(), SIGNAL(fetchingStreams()), playQueue, SLOT(showSpinner()));
+ 	connect(PlayQueueModel::self(), SIGNAL(streamsFetched()), playQueue, SLOT(hideSpinner()));
+ 	connect(PlayQueueModel::self(), SIGNAL(updateCurrent(Song)), SLOT(updateCurrentSong(Song)));
+@@ -2362,7 +2362,7 @@ void MainWindow::checkMpdAccessibility()
+ #endif
+ }
+ 
+-void MainWindow::updatePlayQueueStats(int songs, quint32 time)
++void MainWindow::updatePlayQueueStats(int songs, quint32 time, int currentRow)
+ {
+ 	if (0 == songs) {
+ 		playQueueStatsLabel->setText(QString());
+@@ -2371,7 +2371,14 @@ void MainWindow::updatePlayQueueStats(int songs, quint32 time)
+ 		playQueueStatsLabel->setText(tr("%n Track(s)", "", songs));
+ 	}
+ 	else {
+-		playQueueStatsLabel->setText(tr("%n Tracks (%1)", "", songs).arg(Utils::formatDuration(time)));
++		const bool hasProgress = currentRow > 0;
++		quint32 remaining = 0;
++		for (int i = currentRow; hasProgress && i < songs; ++i) {
++			remaining += PlayQueueModel::self()->getSongByRow(i).time;
++		}
++		const QString count = hasProgress ? tr("%1/%2 Tracks").arg(currentRow + 1).arg(songs) : tr("%n Tracks", "", songs);
++		const QString duration = hasProgress ? tr("(-%1 / %2)").arg(Utils::formatDuration(remaining), Utils::formatDuration(time)) : tr("(%1)").arg(Utils::formatDuration(time));
++		playQueueStatsLabel->setText(count + QLatin1Char(' ') + duration);
+ 	}
+ }
+ 
+diff --git a/gui/mainwindow.h b/gui/mainwindow.h
+index fb212e76..b4d7bf9f 100644
+--- a/gui/mainwindow.h
++++ b/gui/mainwindow.h
+@@ -206,7 +206,7 @@ public Q_SLOTS:
+ 	void removeItems();
+ 	void checkMpdAccessibility();
+ 	void cropPlayQueue() { PlayQueueModel::self()->crop(playQueueProxyModel.mapToSourceRows(playQueue->selectedIndexes())); }
+-	void updatePlayQueueStats(int songs, quint32 time);
++	void updatePlayQueueStats(int songs, quint32 time, int currentRow);
+ 	void expandOrCollapse(bool saveCurrentSize = true);
+ 	void showSongInfo();
+ 	void fullScreen();
+diff --git a/models/playqueuemodel.cpp b/models/playqueuemodel.cpp
+index a503a5d3..a2ebeda9 100644
+--- a/models/playqueuemodel.cpp
++++ b/models/playqueuemodel.cpp
+@@ -1095,6 +1095,8 @@ void PlayQueueModel::updateCurrentSong(quint32 id)
+ 		stopAfterTrackId = -1;
+ 		emit stop(true);
+ 	}
++
++	emit statsUpdated(songs.size(), time, currentSongRowNum);
+ }
+ 
+ void PlayQueueModel::clear()
+@@ -1229,7 +1231,7 @@ void PlayQueueModel::update(const QList<Song>& songList, bool isComplete)
+ 		if (-1 != stopAfterTrackId && !ids.contains(stopAfterTrackId)) {
+ 			stopAfterTrackId = -1;
+ 		}
+-		emit statsUpdated(songs.size(), time);
++		emit statsUpdated(songs.size(), time, currentSongRowNum);
+ 	}
+ 
+ 	saveHistory(prev);
+@@ -1704,7 +1706,7 @@ void PlayQueueModel::stats()
+ 		time += song.time;
+ 	}
+ 
+-	emit statsUpdated(songs.size(), time);
++	emit statsUpdated(songs.size(), time, currentSongRow());
+ }
+ 
+ void PlayQueueModel::cancelStreamFetch()
+diff --git a/models/playqueuemodel.h b/models/playqueuemodel.h
+index d0598436..7adcc7d0 100644
+--- a/models/playqueuemodel.h
++++ b/models/playqueuemodel.h
+@@ -167,7 +167,7 @@ Q_SIGNALS:
+ 	void setOrder(const QList<quint32>& items);
+ 	void getRating(const QString& file) const;
+ 	void setRating(const QStringList& files, quint8 rating) const;
+-	void statsUpdated(int songs, quint32 time);
++	void statsUpdated(int songs, quint32 time, int currentRow);
+ 	void fetchingStreams();
+ 	void streamsFetched();
+ 	void removeSongs(const QList<qint32>& items);
