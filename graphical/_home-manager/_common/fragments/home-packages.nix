@@ -7,6 +7,7 @@
     nixfmt
     niv
     nix-tree
+    nixpkgs-reviewFull
 
     # tools
     colordiff
@@ -30,6 +31,7 @@
     cloc
     sops
     nvme-cli
+    gh
 
     # tui
     nvtop
