@@ -7,7 +7,7 @@
 
     extraArgs = [
       "--avoid"
-      "^(niri|waybar|systemd|dbus-daemon|pipewire|wireplumber)$"
+      "^(niri|waybar|systemd|dbus-daemon|pipewire|wireplumber|codium)$"
       "--prefer"
       "^(firefox|chromium|chrome)$"
     ];
