@@ -26,6 +26,9 @@
     '';
 
     daemonCPUSchedPolicy = "idle";
+    daemonIOSchedClass = "idle";
     daemonIOSchedPriority = 4;
   };
+
+  systemd.services.nix-daemon.serviceConfig.CPUWeight = 20;
 }
