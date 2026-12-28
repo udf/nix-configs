@@ -89,7 +89,7 @@
           ];
         };
     in
-    {
+    rec {
       nixosConfigurations =
         lib.mapAttrs
           (
@@ -106,6 +106,16 @@
             riko = "graphical/riko";
             ozen = "graphical/ozen";
           };
+
+      checks = lib.foldlAttrs (
+        acc: hostName: cfg:
+        let
+          sys = cfg.pkgs.stdenv.hostPlatform.system;
+        in
+        lib.recursiveUpdate acc {
+          ${sys}.${hostName} = cfg.config.system.build.toplevel;
+        }
+      ) { } nixosConfigurations;
 
       devShells = forSystems [ "x86_64-linux" ] (
         pkgs:
