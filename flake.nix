@@ -36,6 +36,13 @@
       forSystems =
         systems: function:
         lib.genAttrs systems (system: function inputs.nixpkgs-unstable.legacyPackages.${system});
+      hostFlakePaths = {
+        ananke = "headless/ananke";
+        durga = "headless/durga";
+        phanes = "headless/phanes";
+        riko = "graphical/riko";
+        ozen = "graphical/ozen";
+      };
       mkConfig =
         {
           hostName,
@@ -43,7 +50,8 @@
           flake,
         }:
         let
-          allInputs = inputs // flake.inputs;
+          # drop the other hosts' inputs; the host's own stays via flake.inputs
+          allInputs = lib.filterAttrs (name: _: !(hostFlakePaths ? ${name})) inputs // flake.inputs;
           flakeNixpkgs = flake.inputs.nixpkgs;
           home-manager = flake.inputs.home-manager or null;
           extraModules = flake.extraModules or [ ];
@@ -90,22 +98,13 @@
         };
     in
     rec {
-      nixosConfigurations =
-        lib.mapAttrs
-          (
-            hostName: hostDir:
-            mkConfig {
-              inherit hostName hostDir;
-              flake = inputs.${hostName};
-            }
-          )
-          {
-            ananke = "headless/ananke";
-            durga = "headless/durga";
-            phanes = "headless/phanes";
-            riko = "graphical/riko";
-            ozen = "graphical/ozen";
-          };
+      nixosConfigurations = lib.mapAttrs (
+        hostName: hostDir:
+        mkConfig {
+          inherit hostName hostDir;
+          flake = inputs.${hostName};
+        }
+      ) hostFlakePaths;
 
       checks = lib.foldlAttrs (
         acc: hostName: cfg:
