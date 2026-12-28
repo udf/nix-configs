@@ -182,7 +182,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-QjuntA9ib5zVl9hwtrDPtQZxtMBpC2GWwQS6YghtInc=",
+        "narHash": "sha256-HVe2TJArmrdEr31k08AFsx/53H2ORYgRirTnFOV5N6Y=",
         "path": "./headless/durga",
         "type": "path"
       },

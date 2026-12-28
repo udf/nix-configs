@@ -160,7 +160,7 @@ in
           "v${frigateVersion}"
         ];
       };
-      "https://codeberg.org/StillDeadcode/radiance.git" = {
+      "https://git.stilldeadco.de/radiance/radiance-ro.git" = {
         repoName = "radiance";
         branches = [ "main" ];
       };
