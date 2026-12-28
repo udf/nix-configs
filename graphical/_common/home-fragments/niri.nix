@@ -22,6 +22,8 @@ in
     package = niriPkg;
     useNautilus = false;
   };
+  # wayland-session pulls in graphical-desktop which enables speechd by default, disable it
+  services.speechd.enable = false;
 
   services.displayManager = {
     defaultSession = "niri";
