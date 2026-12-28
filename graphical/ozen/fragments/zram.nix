@@ -1,8 +1,8 @@
 { ... }: {
   zramSwap = {
     enable = true;
-    memoryPercent = 25;
-    algorithm = "zstd";
+    memoryPercent = 50;
+    algorithm = "lz4";
     priority = 100;
   };
 
@@ -10,5 +10,6 @@
     "vm.swappiness" = 180;
     "vm.page-cluster" = 0;
     "vm.watermark_boost_factor" = 0;
+    "vm.watermark_scale_factor" = 125;
   };
 }
