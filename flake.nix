@@ -117,6 +117,9 @@
         }
       ) { } nixosConfigurations;
 
+      # for use with `nix-eval-jobs --workers 8 --flake '.#allChecks'`
+      allChecks = lib.mapAttrs (_: cfg: cfg.config.system.build.toplevel) nixosConfigurations;
+
       devShells = forSystems [ "x86_64-linux" ] (
         pkgs:
         let

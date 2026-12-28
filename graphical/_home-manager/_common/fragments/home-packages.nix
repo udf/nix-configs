@@ -8,6 +8,7 @@
     niv
     nix-tree
     nixpkgs-reviewFull
+    nix-eval-jobs
 
     # tools
     colordiff
