@@ -97,6 +97,15 @@
     mountpoint = "legacy";
   };
 
+  fileSystems."/etc" = {
+    device = "bathwater/ducks/etc";
+    fsType = "zfs";
+    neededForBoot = true;
+  };
+  disko.zfs.settings.datasets."bathwater/ducks/etc".properties = {
+    mountpoint = "legacy";
+  };
+
   # faucet: unimportant bulk storage, unencrypted for speed
   disko.zfs.settings.datasets."bathwater/faucet".properties = {
     mountpoint = "none";
