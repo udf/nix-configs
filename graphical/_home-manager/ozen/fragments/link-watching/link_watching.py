@@ -89,7 +89,6 @@ def link_watching(src_dir, dst_dir):
   delete_empty_dirs(dst_dir, is_root=True)
   dst_dir.mkdir(parents=True, exist_ok=True)
 
-  # TODO: hash in parallel
   for src_path in walk_files(src_dir):
     dst_path = dst_dir / src_path.relative_to(src_dir)
     hash = partial_hash(src_path)
