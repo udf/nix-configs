@@ -9,6 +9,7 @@
     nix-tree
     nixpkgs-reviewFull
     nix-eval-jobs
+    nix-fast-build
 
     # tools
     colordiff
