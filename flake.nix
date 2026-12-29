@@ -122,10 +122,23 @@
       devShells = forSystems [ "x86_64-linux" ] (
         pkgs:
         let
+          unstablePkgs = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
           pythonPkg = pkgs.python3.withPackages (
-            _: with pkgs.python3Packages; [
-              (pkgs.python3Packages.callPackage inputs.riko.inputs.snirid.lib.snirid { })
+            ps: with ps; [
+              (ps.callPackage inputs.riko.inputs.snirid.lib.snirid { })
+              boltons
               dbus-fast
+              ffmpeg-python
+              pyasn
+              python-mpd2
+              systemd-python
+              telethon
+              (pkgs.callPackage ./headless/_common/packages/nicotine-plus-gtk3.nix {
+                inherit unstablePkgs;
+                config = {
+                  custom.pinnedVersions.programs.nicotine-plus = unstablePkgs.nicotine-plus.version;
+                };
+              })
             ]
           );
         in
