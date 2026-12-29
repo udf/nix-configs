@@ -16,6 +16,7 @@
   caCertificates,
   dockerTools,
   buildEnv,
+  pkgs,
 }:
 let
   version = "2.13.0";
@@ -53,6 +54,8 @@ let
   rocm-device-libs = rocmPackages.rocm-device-libs;
   hipClang = clr.passthru.hipClangPath;
 
+  ccache = pkgs.ccache;
+
   radiance = stdenv.mkDerivation {
     pname = "radiance";
     inherit version;
@@ -85,6 +88,7 @@ let
     '';
 
     nativeBuildInputs = [
+      ccache
       cmake
       ninja
       pkg-config
@@ -107,6 +111,9 @@ let
       "-DRAD_WITH_FFMPEG=ON"
       "-DRAD_BUILD_TESTS=OFF"
       "-DRAD_HIP_RPATH=OFF"
+      "-DCMAKE_C_COMPILER_LAUNCHER=${ccache}/bin/ccache"
+      "-DCMAKE_CXX_COMPILER_LAUNCHER=${ccache}/bin/ccache"
+      "-DCMAKE_HIP_COMPILER_LAUNCHER=${ccache}/bin/ccache"
       # hipcc in nix's clr cannot find the device libs; drive hipClang's clang++ directly.
       "-DCMAKE_HIP_COMPILER=${hipClang}/clang++"
       "-DCMAKE_HIP_FLAGS=--rocm-device-lib-path=${rocm-device-libs}/amdgcn/bitcode"
@@ -119,6 +126,9 @@ let
     # nix's gcc hardening adds -Werror=format-security, which turns inkling2's
     # nm.f(names[s]) (a printf-style helper called with a non-literal) into a hard error.
     env.NIX_HARDENING_ENABLE = "fortify fortify3 pic relro stackprotector stackclashprotection";
+    env.CCACHE_DIR = "/var/cache/ccache";
+    env.CCACHE_COMPRESS = "1";
+    env.CCACHE_UMASK = "007";
   };
 
   # Mirrors the upstream Dockerfile runtime contract.
