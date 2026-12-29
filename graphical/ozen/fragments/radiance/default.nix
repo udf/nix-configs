@@ -14,6 +14,13 @@ let
     caCertificates = pkgs.cacert;
   };
   radianceImage = radiancePkg.passthru.image;
+  configCheck = pkgs.runCommand "radiance-config" { } ''
+    export RADIANCE_HOME="${radiancePkg}/share/radiance"
+    export RADIANCE_API_KEY=check-only
+    "${radiancePkg}/bin/radiance" --config ${configPath} --check
+    mkdir $out
+    cp ${configPath} $out/radiance.yaml
+  '';
 in
 {
   sops.secrets."radiance-env" = {
@@ -85,7 +92,7 @@ in
 
       volumes = [
         "/models:/models:ro"
-        "${configPath}:/etc/radiance/radiance.yaml:ro"
+        "${configCheck}/radiance.yaml:/etc/radiance/radiance.yaml:ro"
         "${stateDir}/state:/state:rw"
       ];
 
