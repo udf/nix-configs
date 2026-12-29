@@ -32,6 +32,10 @@
 
   services.mpdris2.enable = true;
 
+  systemd.user.services.mpd.Unit = {
+    ConditionPathIsDirectory = "${config.services.mpd.musicDirectory}";
+  };
+
   services.mpd-ratings-sync = {
     enable = true;
     ratingsDBDir = "${config.services.mpd.dataDir}/ratings_sync";
