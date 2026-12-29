@@ -1,4 +1,8 @@
-{ config, ... }:
+{
+  config,
+  pkgs,
+  ...
+}:
 let
   stateDir = "/var/lib/radiance";
   containerName = "radiance-qwen4";
@@ -6,6 +10,10 @@ let
   groupName = "radiance";
   configPath = ./radiance.yaml;
   secretsDir = config.custom.sops.secretDir;
+  radiancePkg = pkgs.callPackage ./package.nix {
+    caCertificates = pkgs.cacert;
+  };
+  radianceImage = radiancePkg.passthru.image;
 in
 {
   sops.secrets."radiance-env" = {
@@ -56,7 +64,8 @@ in
       gid = config.users.groups.${groupName}.gid;
     in
     {
-      image = config.custom.pinnedVersions.containers.radiance;
+      image = "radiance-gfx1201:v2.13.0";
+      imageFile = radianceImage;
       autoStart = true;
 
       user = "${toString uid}:${toString gid}";

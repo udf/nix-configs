@@ -1,0 +1,2798 @@
+diff --git a/abi/rad_builder.h b/abi/rad_builder.h
+index 8aae1b8a..4c04071a 100644
+--- a/abi/rad_builder.h
++++ b/abi/rad_builder.h
+@@ -2166,6 +2166,16 @@ int rad_arch_serves_imports(void);
+  * RAD_ARCH_MULTI_INSTANCE(). */
+ int rad_arch_multi_instance(void);
+ 
++/* The most checkpoints one step may carry inside it: a step of one prefill sequence whose
++ * checkpoints at rows c_1 < ... < c_n lie inside it, which the plugin serves as rad_ckpt_cuts
++ * describes (its recurrence in pieces, rad_ckpt_snap_at after each). The scheduler then keeps
++ * checkpoint-interval snapshots inside a longer prefill chunk instead of splitting the chunk at
++ * every interval (--checkpoint-inside), so the chunk length and the prefix-resume points are
++ * chosen apart. Optional: absent or 0 plans none this way, and a single checkpoint inside a step
++ * stays RadArchProbe::ckpt_snap_ok's. arch/common/rad_arch.h writes it with
++ * RAD_ARCH_CKPT_CUTS(n). Additive export; RAD_ABI_VERSION does not move. */
++int rad_arch_ckpt_cuts(void);
++
+ /* What the plugin can say before it declares anything. Optional: a plugin that does not export
+  * it answers zero to everything, each field's default.
+  *
+diff --git a/abi/rad_runtime.h b/abi/rad_runtime.h
+index 693a88ca..1c6fe528 100644
+--- a/abi/rad_runtime.h
++++ b/abi/rad_runtime.h
+@@ -379,7 +379,13 @@ typedef struct RadBatch {
+      * rad_ckpt_snap for each stateful layer between them, so the snapshot is the state a chunk
+      * ending at the checkpoint leaves, without a step of its own for the rows past it.
+      * `ckpt_cu` is [3] device: {0, ckpt_cut, n_tok}, a piece's cu_seqlens at +0 and +1; null when
+-     * ckpt_cut is 0. */
++     * ckpt_cut is 0.
++     *
++     * Several checkpoints inside one step (a plugin exporting rad_arch_ckpt_cuts above 1, under
++     * --checkpoint-inside): `ckpt_cut` is the first of them and `ckpt_cu` is [n + 2] device,
++     * {0, c_1, ..., c_n, n_tok}, n and the host rows from rad_ckpt_cuts; piece k's cu_seqlens at
++     * +k and +k+1. For n = 1 that is the [3] above, so a single-cut plugin never sees the
++     * difference. Additive (no field moves), so RAD_ABI_VERSION does not move. */
+     int32_t        ckpt_cut;
+     const int32_t* ckpt_cu;
+     /* ---- appended in ABI 44 (image-span rows) ---- */
+@@ -1021,6 +1027,25 @@ int rad_step_fail(RadCtx* c, const char* what);
+  * on a step with no checkpoint inside it, so a caller need not test. */
+ int rad_ckpt_snap(RadCtx* c, rad_kvgroup group, int layer);
+ 
++/* Several checkpoints inside one step (rad_arch_ckpt_cuts above 1): how many this step carries,
++ * 0 on every other step, with `*rows` (when not null) pointed at their rows, host, ascending, each
++ * in (0, n_tok). RadBatch::ckpt_cu holds the same rows on the card as {0, c_1, ..., c_n, n_tok}.
++ * Valid through the step's issue pass. A plugin that exports rad_arch_ckpt_cuts runs each
++ * stateful layer's recurrence over the pieces between the cuts -- the state handed on through the
++ * cache as between two chunks, a piece's context the position of its first row -- and calls
++ * rad_ckpt_snap_at(c, group, layer, k) after piece k, for every stateful group and layer it holds.
++ * Work that carries no state from row to row may run over the whole step, so a snapshot is the
++ * state this step has at that row; where a kernel rounds a row by the step's shape, that is not
++ * the bytes a step ending at the row would leave, which is why the core takes such checkpoints
++ * under --prefix-resume exact only when the operator names --checkpoint-inside on. Additive
++ * export; RAD_ABI_VERSION does not move. */
++int rad_ckpt_cuts(RadCtx* c, const int32_t** rows);
++/* rad_ckpt_snap for the step's checkpoint `k` (0-based, as rad_ckpt_cuts orders them): layer
++ * `layer`'s state of group `group` into the stage's slot for that checkpoint. A no-op returning
++ * RAD_OK on a step with no checkpoint inside it; a `k` the step does not carry fails the step.
++ * rad_ckpt_snap is rad_ckpt_snap_at(..., 0). Additive export; RAD_ABI_VERSION does not move. */
++int rad_ckpt_snap_at(RadCtx* c, rad_kvgroup group, int layer, int k);
++
+ /* ================================================================== run-phase queries */
+ const RadBatch* rad_batch(RadCtx* c);
+ /* The position of model layer `layer` among `group`'s bound layers, or -1 when this rank has no
+diff --git a/arch/common/rad_arch.h b/arch/common/rad_arch.h
+index a1e69503..067fd909 100644
+--- a/arch/common/rad_arch.h
++++ b/arch/common/rad_arch.h
+@@ -2251,6 +2251,11 @@ inline int drafter_kv_group(RadBuilder* b, Names& nm, const RadBuildCtx* ctx, Ge
+ #define RAD_ARCH_MULTI_INSTANCE()                                                              \
+     extern "C" int rad_arch_multi_instance(void) { return 1; }
+ 
++/* RAD_ARCH_CKPT_CUTS(n) states that the plugin's step() serves up to `n` checkpoints inside a step
++ * of one prefill sequence (rad_builder.h, rad_arch_ckpt_cuts; rad_runtime.h, rad_ckpt_cuts). */
++#define RAD_ARCH_CKPT_CUTS(N)                                                                  \
++    extern "C" int rad_arch_ckpt_cuts(void) { return N; }
++
+ }  /* namespace arch */
+ }  /* namespace rad */
+ 
+diff --git a/arch/mistrallarge5/mistrallarge5.cpp b/arch/mistrallarge5/mistrallarge5.cpp
+index 68ba0ef0..0d3e93a4 100644
+--- a/arch/mistrallarge5/mistrallarge5.cpp
++++ b/arch/mistrallarge5/mistrallarge5.cpp
+@@ -1007,6 +1007,10 @@ extern "C" const RadOptionSpec* rad_plugin_option_at(int i) {
+ }
+ /* Every per-instance state above is indexed by slot (rad_build_slot / rad_slot). */
+ RAD_ARCH_MULTI_INSTANCE()
++/* Checkpoints inside a prefill step: the GDP mixers run their recurrence a piece at a time between
++ * them (rad_block_gdp.h), the only state this model carries from row to row. The core holds at
++ * most 8 a step (kMaxStepCkpts). */
++RAD_ARCH_CKPT_CUTS(8)
+ /* The reply grammar: [THINK] reasoning and [TOOL_CALLS] calls (chat.h). */
+ RAD_ARCH_CHAT_FORMAT(mistrallarge5)
+ /* The release's bf16 trunk as stored (descriptor ""), and the IQ8R recipe's int8 trunk
+diff --git a/arch/mistrallarge5/rad_block_gdp.h b/arch/mistrallarge5/rad_block_gdp.h
+index 17e6bc0b..accc8770 100644
+--- a/arch/mistrallarge5/rad_block_gdp.h
++++ b/arch/mistrallarge5/rad_block_gdp.h
+@@ -53,6 +53,11 @@
+  * each row's state written to its own column), prefill sequences run `ple_conv` with has_init
+  * (ctx_lens) and gdp_chunk, which commits only the final state. Both start from zeros at context 0.
+  *
++ * Checkpoints inside a step (rad_ckpt_cuts, --checkpoint-inside): a prefill alone in its step runs
++ * the convolution and gdp_chunk a piece at a time between the cuts and snapshots both caches after
++ * each piece (rad_ckpt_snap_at), so a longer prefill chunk still leaves a resume point at every
++ * checkpoint interval.
++ *
+  * Speculative decoding. Under max_spec > 0 gdp_update runs in the `anchor` state form (ref_gdp.cpp
+  * anchor_head): the core gives a LINEAR group two copies and a six-column state_idx row, so the
+  * per-candidate form (one state a column, column t for candidate t) would alias candidates 0..2 onto
+@@ -373,6 +378,16 @@ inline void GdpQ::step(RadCtx* c, const RadBatch* batch) const {
+      * arrays are offset; token operands are not, since cu offsets are absolute. */
+     int64_t D = 0, DT = 0;
+     batch_split(batch, &D, &DT);
++    /* Checkpoints inside the step (rad_ckpt_cuts), which the core plans only for a step of one
++     * prefill sequence. Anything else carrying a cut is a broken invariant, not a step to run
++     * with the snapshots missing. */
++    const int32_t* cuts = nullptr;
++    const int n_cut = batch->ckpt_cut > 0 ? rad_ckpt_cuts(c, &cuts) : 0;
++    if (batch->ckpt_cut > 0 && (n_cut < 1 || !cuts || !batch->ckpt_cu || S != 1 || D != 0)) {
++        rad_step_fail(c, "mistrallarge5 GDP: a checkpoint inside the step needs one prefill "
++                         "sequence alone and its cut rows (rad_ckpt_cuts)");
++        return;
++    }
+     if (!fuse_ab || D < S)
+         RAD_ISSUE_N(c, op_ab, T, brows(w.h.x, T), RAD_W(w_ab), brows(w.ab, T));
+     for (int verify = 1; verify >= 0; --verify) {
+@@ -405,6 +420,34 @@ inline void GdpQ::step(RadCtx* c, const RadBatch* batch) const {
+             RAD_ISSUE_N(c, op_update, rows, q, k, v, a, bb, RAD_W(w_a_log), RAD_W(w_dt_bias),
+                         kv_cache(kv_state, layer), idx, cu, accepted, init, brows(w.core, rows),
+                         RAD_W(w_conv), kv_cache(kv_conv, layer), cidx);
++        } else if (!verify && n_cut > 0) {
++            /* The convolution and the recurrence a piece at a time between the cuts, each the
++             * chunk of its rows: the window and the state are handed on through the caches as
++             * between two chunks, a piece's context is the position of its first row, and both
++             * caches go to the checkpoint stage after every piece but the last. The rest of the
++             * block runs over the whole step. gdp_chunk numbers its 64-step blocks from a piece's
++             * first row and keeps the state in f32 either way, so a cut on a multiple of 64 tokens
++             * (3 steps a token) leaves every block where one launch over the step puts it, and
++             * the step's bytes do not change. */
++            const RadOperand a = bcol(w.ab, 0, H, rows), bb = bcol(w.ab, H, H * cfg.householder, rows);
++            const RadOperand q = bcol(w.qkv, 0, qd, rows), k = bcol(w.qkv, qd, kd, rows),
++                             v = bcol(w.qkv, qd + kd, vd, rows);
++            for (int p = 0; p <= n_cut; ++p) {
++                const int64_t r0 = p == 0 ? 0 : cuts[p - 1], r1 = p == n_cut ? T : cuts[p];
++                const RadOperand pcu = praw(batch->ckpt_cu + p, RAD_I32, 2);
++                const RadOperand pinit =
++                    praw(p == 0 ? batch->ctx_lens : batch->positions + r0, RAD_I32, 1);
++                RAD_ISSUE_N(c, op_conv, r1 - r0, bcol(w.in, 0, conv_dim, rows), RAD_W(w_conv),
++                            kv_cache(kv_conv, layer), pcu, RAD_NONE, cidx, pinit, RAD_NONE,
++                            brows(w.qkv, rows));
++                RAD_ISSUE_N(c, op_chunk, r1 - r0, q, k, v, a, bb, RAD_W(w_a_log),
++                            RAD_W(w_dt_bias), kv_cache(kv_state, layer), idx, pcu, pinit,
++                            brows(w.core, rows));
++                if (p < n_cut) {
++                    rad_ckpt_snap_at(c, kv_state, layer, p);
++                    rad_ckpt_snap_at(c, kv_conv, layer, p);
++                }
++            }
+         } else {
+             const RadOperand a = bcol(w.ab, 0, H, rows), bb = bcol(w.ab, H, H * cfg.householder, rows);
+             RAD_ISSUE_N(c, op_conv, rows, bcol(w.in, 0, conv_dim, rows), RAD_W(w_conv),
+diff --git a/core/build/startup.cpp b/core/build/startup.cpp
+index 875cf8fa..206f1ddb 100644
+--- a/core/build/startup.cpp
++++ b/core/build/startup.cpp
+@@ -380,6 +380,11 @@ int rad_tools_probe(const LoadedPlugins& lp, const RadModelMeta& meta, RadArchPr
+     return RAD_OK;
+ }
+ 
++int rad_tools_ckpt_cuts(const LoadedPlugins& lp) {
++    const Plugin* ap = rad_tools_registry().plugin(lp.arch_plugin);
++    return ap ? ap->arch_ckpt_cuts : 0;
++}
++
+ const RadChatFormat* rad_tools_chat_format(const LoadedPlugins& lp, const RadModelMeta& meta) {
+     const Plugin* ap = rad_tools_registry().plugin(lp.arch_plugin);
+     if (!ap || !ap->arch_chat_format) return nullptr;
+diff --git a/core/build/startup.h b/core/build/startup.h
+index d4dc87d0..5324c490 100644
+--- a/core/build/startup.h
++++ b/core/build/startup.h
+@@ -98,6 +98,10 @@ int rad_tools_scan_plugin_options(const std::string& radiance_home,
+ int rad_tools_probe(const LoadedPlugins& plugins, const RadModelMeta& meta, RadArchProbe* out,
+                     int64_t gen_max_pixels = 0, int64_t gen_max_refs = 0);
+ 
++/* The most checkpoints the architecture plugin takes inside one step (rad_arch_ckpt_cuts), 0 when
++ * it does not export the count. */
++int rad_tools_ckpt_cuts(const LoadedPlugins& plugins);
++
+ /* The architecture plugin's declared reply format (rad_arch_chat_format), or null when it
+  * declares none and the format is to be derived from the chat template. */
+ const RadChatFormat* rad_tools_chat_format(const LoadedPlugins& plugins, const RadModelMeta& meta);
+diff --git a/core/config.cpp b/core/config.cpp
+index d3abbbc2..d2409a3f 100644
+--- a/core/config.cpp
++++ b/core/config.cpp
+@@ -1148,6 +1148,23 @@ const std::vector<ConfigOpt>& config_opts() {
+                 "                                    nearest at the deepest snapshot, up to a chunk less to\n"
+                 "                                    re-prefill",
+                 &Config::prefix_exact, "exact", "nearest"),
++        opt_custom("--checkpoint-inside", "MODE",
++                "auto (default) | on | off -- checkpoint-interval snapshots\n"
++                "                                    of a prefill alone in its step taken inside its chunk, so\n"
++                "                                    the chunk is not split at every interval. auto: under\n"
++                "                                    --prefix-resume nearest where the model serves it; on:\n"
++                "                                    under exact too (a hit is then bit-identical only where\n"
++                "                                    the model's prefill is partition-invariant); off: split",
++                [](const char*, const char* v, Config* c, ParseCtx*) {
++                    if      (!std::strcmp(v, "auto")) c->checkpoint_inside = -1;
++                    else if (!std::strcmp(v, "on"))   c->checkpoint_inside = 1;
++                    else if (!std::strcmp(v, "off"))  c->checkpoint_inside = 0;
++                    else { RAD_ERR("--checkpoint-inside takes auto, on or off, not '%s'", v); return false; }
++                    return true;
++                },
++                [](const Config& c) {
++                    return std::string(c.checkpoint_inside > 0 ? "on" : c.checkpoint_inside == 0 ? "off" : "auto");
++                }),
+         opt_str_enum("--checkpoint-policy", "NAME",
+                 "which snapshots a session retains: geometric-backoff (default), tip-only, keep-all",
+                 &Config::checkpoint_policy, { "geometric-backoff", "tip-only", "keep-all" },
+diff --git a/core/engine.cpp b/core/engine.cpp
+index fd3a1934..a3954ec7 100644
+--- a/core/engine.cpp
++++ b/core/engine.cpp
+@@ -2560,18 +2560,43 @@ int Engine::collect_pooled(const RadBatch* b, StepOut& so) {
+  * did (KVManager::plan_groups decides on the same config and plans). */
+ int Engine::ckpt_stage_open() {
+     bool staged = !ranks_.empty() && ck_store_.enabled();
+-    for (auto& rk : ranks_) staged = staged && rk->kv.ckpt_stage() != nullptr;
+-    if (!staged) return RAD_OK;
++    int64_t slots = INT64_MAX;
++    for (auto& rk : ranks_) {
++        staged = staged && rk->kv.ckpt_stage() != nullptr;
++        slots = std::min(slots, rk->kv.ckpt_stage_slots());
++    }
++    ckpt_cuts_ = 0;
++    if (!staged) {
++        /* The geometry already said a prefill keeps its checkpoints inside its chunk; the stage
++         * that would hold them is missing, so the scheduler plans as before (every interval splits
++         * a chunk, which under exact is still on the interval's grid) and says so. */
++        if (geo_.inside > 0)
++            RAD_INFO("checkpoint inside: off after all -- %s; every checkpoint interval splits a "
++                     "prefill chunk",
++                     !ck_store_.enabled() ? "the snapshot store is off"
++                                          : "no checkpoint stage was carved on the card (a "
++                                            "snapshot carries more than the linear state)");
++        return RAD_OK;
++    }
+     ck_stage_off_.assign(ranks_.size(), {});
+     ck_stage_lb_.assign(ranks_.size(), {});
+     for (size_t ri = 0; ri < ranks_.size(); ++ri)
+         ranks_[ri]->kv.ckpt_stage_layout(&ck_stage_off_[ri], &ck_stage_lb_[ri]);
+     ckpt_inside_ = ckpt_snap_ok_;
++    ckpt_cuts_ = std::min<int64_t>(geo_.inside, slots);
++    if (geo_.inside > ckpt_cuts_)
++        RAD_INFO("checkpoint inside: %lld a chunk, not %lld -- the stage holds %lld snapshots",
++                 (long long)ckpt_cuts_, (long long)geo_.inside, (long long)slots);
+     sched_.set_ckpt_inside(ckpt_inside_);
++    sched_.set_inside_cuts(ckpt_cuts_);
+     RAD_INFO("checkpoint stage: %s a rank on the card; %s",
+              humanb(ranks_[0]->kv.ckpt_stage_bytes()).c_str(),
+-             ckpt_inside_ ? "a prompt's tail snapshot is taken inside its last chunk"
+-                          : "every snapshot at a chunk's end");
++             ckpt_cuts_ > 0
++                 ? fmt("%lld snapshots of %s: a prefill alone in its step takes its checkpoints "
++                       "inside its chunk, one for each", (long long)ckpt_cuts_,
++                       humanb(ranks_[0]->kv.checkpoint_live_bytes()).c_str()).c_str()
++             : ckpt_inside_ ? "a prompt's tail snapshot is taken inside its last chunk"
++                            : "every snapshot at a chunk's end");
+     return RAD_OK;
+ }
+ 
+@@ -2579,24 +2604,33 @@ int Engine::ckpt_stage_arm(const RadBatch* b) {
+     if (ck_stage_off_.empty() || ck_stage_off_.size() != ranks_.size() || ck_stage_off_[0].empty())
+         return RAD_OK;
+     const StepEntry* in = nullptr;
++    int32_t rows[kMaxStepCkpts];
++    int n_cut = 0;
+     if (b && b->ckpt_cut > 0)
+         for (const StepEntry& e : sched_.plan().e)
+-            if (e.ckpt_slot >= 0 && e.ckpt_tok >= 0 && e.ckpt_tok + 1 < e.n_tokens) in = &e;
++            if (const int n = ckpt_cuts_of(e, rows); n > 0) { in = &e; n_cut = n; }
+     if (!in) {
++        ckpt_cut_rows_.clear();
+         for (size_t ri = 0; ri < ranks_.size(); ++ri)
+             ranks_[ri]->ctx.set_ckpt_snap(nullptr, ckpt_slots_, ck_stage_off_[ri], ck_stage_lb_[ri]);
+         return RAD_OK;
+     }
+-    if (in->ckpt_tok + 1 != b->ckpt_cut || !state_slots_of(in->seq, &ckpt_slots_)) {
+-        RAD_ERR("step %d: sequence %llu's checkpoint inside the step (row %d) is not the batch's "
+-                "(%d), or its state slots are gone", b->step, (unsigned long long)in->seq,
+-                (int)in->ckpt_tok, (int)b->ckpt_cut);
++    /* The stage holds one snapshot a cut: one for a spanned tail, ckpt_cuts_ under
++     * --checkpoint-inside (the scheduler plans no more). */
++    const int64_t room = std::max<int64_t>(ckpt_cuts_, 1);
++    if (rows[0] != b->ckpt_cut || n_cut > room || !state_slots_of(in->seq, &ckpt_slots_)) {
++        RAD_ERR("step %d: sequence %llu's checkpoints inside the step (%d, the first at row %d) "
++                "are not the batch's (row %d), outnumber the stage's %lld snapshots, or its state "
++                "slots are gone", b->step, (unsigned long long)in->seq, n_cut, (int)rows[0],
++                (int)b->ckpt_cut, (long long)room);
+         return RAD_E_STATE;
+     }
++    ckpt_cut_rows_.assign(rows, rows + n_cut);
+     /* The step writes the stage; the last snapshot left it on the same stream (save_checkpoints). */
+     for (size_t ri = 0; ri < ranks_.size(); ++ri)
+         ranks_[ri]->ctx.set_ckpt_snap(ranks_[ri]->kv.ckpt_stage(), ckpt_slots_,
+-                                      ck_stage_off_[ri], ck_stage_lb_[ri]);
++                                      ck_stage_off_[ri], ck_stage_lb_[ri], ckpt_cut_rows_.data(),
++                                      n_cut, ranks_[ri]->kv.ckpt_stage_slot_bytes());
+     return RAD_OK;
+ }
+ 
+@@ -2612,28 +2646,31 @@ int Engine::save_checkpoints() {
+     const StepPlan& plan = sched_.plan();
+     bool any_save = false;
+     for (const StepEntry& e : plan.e)
+-        if (e.ckpt_slot >= 0 && e.ckpt_tok >= 0) { any_save = true; break; }
++        if ((e.ckpt_slot >= 0 && e.ckpt_tok >= 0) || e.n_ckpt_more > 0) { any_save = true; break; }
+     if (any_save) {
+         const int ss = sched_.locked([&]() -> int {
+-            for (const StepEntry& e : plan.e) {
+-                if (e.ckpt_slot < 0 || e.ckpt_tok < 0) continue;
+-                if (ckpt_save_skip_) continue;     /* marked by the caller; nothing copied */
++            /* One checkpoint of entry `e`: its row `tok` within the entry, its slot `ck_slot`, and
++             * for one inside the chunk taken through the stage, its snapshot there (`k`, the
++             * order rad_ckpt_cuts gives; -1 for one at the chunk's end). */
++            auto save_one = [&](const StepEntry& e, const int32_t tok, const int32_t ck_slot,
++                                const int k) -> int {
++                if (ckpt_save_skip_) return RAD_OK;   /* marked by the caller; nothing copied */
+                 /* A request cancelled while the step was in flight (including a disk checkpoint
+                  * restore failure that skipped restoring its recurrent state) still holds its live
+                  * state slots until commit() runs; do not overwrite the checkpoint slot with
+                  * unrestored or cancelled state. */
+                 if (!e.req || e.req->state != ReqState::Running) {
+-                    sched_.skip_ckpt_commit_locked(e.seq, (int64_t)e.ctx_len + e.ckpt_tok + 1);
+-                    continue;
++                    sched_.skip_ckpt_commit_locked(e.seq, (int64_t)e.ctx_len + tok + 1);
++                    return RAD_OK;
+                 }
+-                if (!state_slots_of(e.seq, &ckpt_slots_)) continue;
++                if (!state_slots_of(e.seq, &ckpt_slots_)) return RAD_OK;
+                 /* The window behind the checkpoint position. This step's chunk reaches it, and
+                  * a window slides only from a step's first query, so a miss in a trunk group is a
+                  * broken invariant, and committing the slot would leave it holding another
+                  * sequence's pages. */
+                 bool bad_drafter = false;
+                 if (ranks_[0]->kv.has_window_snapshot() &&
+-                    !ranks_[0]->kv.window_rows(e.seq, e.ctx_len + e.ckpt_tok + 1,
++                    !ranks_[0]->kv.window_rows(e.seq, e.ctx_len + tok + 1,
+                                                &ckpt_win_, &bad_drafter)) {
+                     /* Only the drafter's window missing: the drafter is an optimisation, so skip
+                      * this checkpoint (not committed, counted) instead of failing the engine. */
+@@ -2643,44 +2680,57 @@ int Engine::save_checkpoints() {
+                             RAD_WARN("sequence %llu: the drafter's window behind checkpoint %d is "
+                                      "not held; checkpoint not committed (occurrence %d; first 4, "
+                                      "then every 64th)", (unsigned long long)e.seq,
+-                                     (int)(e.ctx_len + e.ckpt_tok + 1), n_bad);
+-                        sched_.skip_ckpt_commit_locked(e.seq, (int64_t)e.ctx_len + e.ckpt_tok + 1);
+-                        continue;
++                                     (int)(e.ctx_len + tok + 1), n_bad);
++                        sched_.skip_ckpt_commit_locked(e.seq, (int64_t)e.ctx_len + tok + 1);
++                        return RAD_OK;
+                     }
+                     RAD_ERR("sequence %llu: the window behind checkpoint %d is not held",
+-                            (unsigned long long)e.seq, (int)(e.ctx_len + e.ckpt_tok + 1));
++                            (unsigned long long)e.seq, (int)(e.ctx_len + tok + 1));
+                     return RAD_E_STATE;
+                 }
+                 /* A checkpoint inside the step is in the stage already (rad_ckpt_snap) and goes
+                  * to the host slot from there in one copy; one at the chunk's end is copied from
+                  * the live slots. Fence any async P2P snapshot persistence still writing this slot. */
+-                if (const int fs = fence_p2p_snap_locked(e.ckpt_slot); fs < 0) {
++                if (const int fs = fence_p2p_snap_locked(ck_slot); fs < 0) {
+                     RAD_ERR("sequence %llu: could not fence pending P2P snapshot on slot %d: %s",
+-                            (unsigned long long)e.seq, (int)e.ckpt_slot, rad_strerror(fs));
++                            (unsigned long long)e.seq, (int)ck_slot, rad_strerror(fs));
+                     return fs;
+                 }
+-                const bool inside = e.ckpt_tok + 1 < e.n_tokens && !ck_stage_off_.empty();
++                const bool inside = tok + 1 < e.n_tokens && !ck_stage_off_.empty();
++                /* A checkpoint inside the step that the step did not snapshot (the batch carried
++                 * no cut for it, ckpt_stage_arm) would hand the host slot a stale stage. The
++                 * scheduler plans none (Scheduler::step drops them from a step that is not one
++                 * prefill alone), so this is a broken invariant: not committed, and said. */
++                if (inside && (k < 0 || (size_t)k >= ckpt_cut_rows_.size() ||
++                               ckpt_cut_rows_[(size_t)k] != tok + 1)) {
++                    RAD_ERR("sequence %llu: checkpoint %lld lies inside the step, which took no "
++                            "snapshot there; not committed", (unsigned long long)e.seq,
++                            (long long)(e.ctx_len + tok + 1));
++                    sched_.skip_ckpt_commit_locked(e.seq, (int64_t)e.ctx_len + tok + 1);
++                    return RAD_OK;
++                }
+                 for (size_t ri = 0; ri < ranks_.size(); ++ri) {
+                     auto& rk = ranks_[ri];
+                     if (ranks_.size() > 1) (void)rad_dev_set(rk->device);
+                     int s = RAD_OK;
+                     if (!inside) {
+                         s = rk->kv.checkpoint_save(ckpt_slots_.data(), (int)ckpt_slots_.size(),
+-                                                   e.ckpt_slot, rk->ctx.stream(), &ckpt_win_);
++                                                   ck_slot, rk->ctx.stream(), &ckpt_win_);
+                     } else {
+                         /* The layers the step did not snapshot (rad_ckpt_snap) are the ones it did
+                          * not change: a drafter head's state, which moves only in the drafter's
+                          * passes behind this copy. */
+                         s = rk->kv.checkpoint_stage_rest(
+                             ckpt_slots_.data(), (int)ckpt_slots_.size(), rk->ctx.stream(),
+-                            [&](size_t g, int64_t li) { return rk->ctx.ckpt_snapped(g, li); });
++                            [&](size_t g, int64_t li) { return rk->ctx.ckpt_snapped(g, li, k); },
++                            k);
+                         if (s >= 0)
+-                            s = rk->kv.checkpoint_stage_out(e.ckpt_slot, rk->ctx.stream());
++                            s = rk->kv.checkpoint_stage_out(ck_slot, rk->ctx.stream(), k);
+                     }
+                     if (s < 0) {
+                         RAD_ERR("rank %d could not snapshot sequence %llu into checkpoint slot "
+                                 "%d: %s", rk->index, (unsigned long long)e.seq,
+-                                (int)e.ckpt_slot, rad_strerror(s));
++                                (int)ck_slot, rad_strerror(s));
+                         if (ranks_.size() > 1) (void)rad_dev_set(ranks_[0]->device);
+                         return s;
+                     }
+@@ -2702,13 +2752,13 @@ int Engine::save_checkpoints() {
+                         if (ranks_.size() > 1) (void)rad_dev_set(rk->device);
+                         (void)rad_stream_sync(rk->ctx.stream());
+                         const unsigned char* p =
+-                            (const unsigned char*)rk->kv.checkpoint_ptr(e.ckpt_slot);
++                            (const unsigned char*)rk->kv.checkpoint_ptr(ck_slot);
+                         const int64_t nb = rk->kv.checkpoint_bytes();
+                         const uint64_t h = p ? fnv1a64(p, (size_t)nb) : kFnv1a64Basis;
+                         RAD_INFO("ckpt-hash seq=%llu pos=%lld rank=%zu inside=%d bytes=%lld %016llx",
+                                  (unsigned long long)e.seq,
+-                                 (long long)(e.ctx_len + e.ckpt_tok + 1), ri,
+-                                 (int)(e.ckpt_tok + 1 < e.n_tokens), (long long)nb,
++                                 (long long)(e.ctx_len + tok + 1), ri,
++                                 (int)(tok + 1 < e.n_tokens), (long long)nb,
+                                  (unsigned long long)h);
+                         int64_t off = 0;
+                         for (const KVGroupPlan& gp : rk->kv.plans()) {
+@@ -2736,6 +2786,16 @@ int Engine::save_checkpoints() {
+                     }
+                     if (ranks_.size() > 1) (void)rad_dev_set(ranks_[0]->device);
+                 }
++                return RAD_OK;
++            };
++            for (const StepEntry& e : plan.e) {
++                int k = 0;   /* the stage's snapshot for the entry's next checkpoint inside it */
++                int st = RAD_OK;
++                for_each_ckpt(e, [&](int32_t tok, int32_t ck_slot) {
++                    if (st < 0) return;
++                    st = save_one(e, tok, ck_slot, tok + 1 < e.n_tokens ? k++ : -1);
++                });
++                if (st < 0) return st;
+             }
+             return RAD_OK;
+         });
+diff --git a/core/engine.h b/core/engine.h
+index 057a5807..eaf32f7c 100644
+--- a/core/engine.h
++++ b/core/engine.h
+@@ -941,6 +941,12 @@ private:
+      * arena's sizing declares differ only in max_tok. */
+     RadBuildCtx build_ctx(int rank, int64_t max_tok) const;
+     void probe_arena_levels();
++    /* The prefill chunk, chosen from the machine where the operator named none: see auto_chunk in
++     * engine_bringup.cpp. Runs before the real declare, which sizes the arena by cfg_.max_tok. */
++    void auto_chunk();
++    /* True when auto_chunk raised max_tok above the default: probe_arena_levels then keeps the default's
++     * levels, so a step the default stages is staged still (arena_ladder). */
++    bool chunk_raised_ = false;
+     int  step_loop();
+     /* Issue the copy of the step's sampled ids to the host, then wait for and interpret them.
+      * Split so the copy is issued before draft passes overwrite the ids. With `fence` the copy
+@@ -1223,8 +1229,17 @@ private:
+      * group. */
+     bool ckpt_snap_ok_ = false;
+     bool ckpt_inside_ = false;
++    /* The checkpoints a prefill alone in its step carries inside its chunk (--checkpoint-inside,
++     * ChunkGeometry::inside), 0 where none does or the stage was not carved; each is one of the
++     * stage's snapshots (KVManager::ckpt_stage(k)). */
++    int64_t ckpt_cuts_ = 0;
++    std::vector<int32_t> ckpt_cut_rows_;   /* ckpt_stage_arm: the armed step's cuts */
+     std::vector<std::vector<int64_t>> ck_stage_off_, ck_stage_lb_;
+     int  ckpt_stage_open();
++    /* --checkpoint-inside: Config::ckpt_inside_cuts from the flag, the plugin's count
++     * (rad_arch_ckpt_cuts) and --prefix-resume, before auto_chunk (which then keeps the
++     * interval). Logs one line either way, once at load. */
++    void resolve_ckpt_inside();
+     /* Before a step: a step with a checkpoint inside it arms every rank's Ctx
+      * (Ctx::set_ckpt_snap); every other step disarms them. */
+     int  ckpt_stage_arm(const RadBatch* b);
+diff --git a/core/engine_bringup.cpp b/core/engine_bringup.cpp
+index b2569a53..7fb5a517 100644
+--- a/core/engine_bringup.cpp
++++ b/core/engine_bringup.cpp
+@@ -1413,6 +1413,231 @@ ShardDecision eval_shard_decision(const char* flag, int32_t ok, int sh_world, in
+     return { on ? 1 : 0, why };
+ }
+ 
++/* The prefill chunk from the machine, where the operator named neither --max-num-batched-tokens nor
++ * --checkpoint-interval nor --prefill-span. Where routed experts are read from host memory a
++ * prefill chunk stages the non-resident ones of every layer once, whatever its length, so a longer
++ * chunk is the same link time over more tokens (autochunk_choose, core/sched/geometry.h).
++ *
++ * It must run before the real declare, which sizes the activation arena by cfg_.max_tok, and
++ * placement (what is read from host memory) is decided after it. So the program is declared twice
++ * more, rank 0 only, selecting kernels and initialising none (rad_tools_declare, instances off), at
++ * the default chunk and at the cap: the first gives the weights and the card's split, run through
++ * vram_budget_trial for what stays resident; the two together give the arena's bytes a token. The
++ * split here leaves out the hardware queues, the expert prefetch ring and the step staging, so the
++ * resident experts are counted a little high and the chunk a little low, never the other way.
++ *
++ * Where the rule does not apply (one card, the default placement, a host pool, nothing declared by
++ * LoRA or a control vector) nothing changes and one line says why the default stands; where it
++ * applies, one line says what was chosen and why, and where it keeps the default for a reason the
++ * operator can lift, it says so.
++ *
++ * A raised chunk keeps the default's arena levels (chunk_raised_, arena_ladder): the stager's ring
++ * is at the arena's top, which a level lends, so a step is staged only if it is above every level;
++ * a 4096-row level under an 8192 chunk would leave steps of 1025..4096 rows reading the pool in place. */
++/* Checkpoints inside a prefill chunk (--checkpoint-inside, Config::ckpt_inside_cuts). Where they
++ * apply, a prefill alone in its step keeps the checkpoint interval's snapshots inside its chunk
++ * instead of ending a chunk at each, so the chunk (--max-num-batched-tokens, or the automatic
++ * rule's) and the resume points are chosen apart. auto takes them under --prefix-resume nearest;
++ * under exact only `on` does, an operator's statement that this model's prefill is
++ * partition-invariant (a hit at a point inside a cold run's chunk recomputes the rest of that
++ * chunk in another partition). Every reason they do not apply is said once, here. */
++void Engine::resolve_ckpt_inside() {
++    cfg_.ckpt_inside_cuts = 0;
++    const int plugin_cuts = rad_tools_ckpt_cuts(plugins_);
++    const int cuts = std::min(plugin_cuts, kMaxStepCkpts);
++    const bool asked = cfg_.checkpoint_inside == 1;
++    std::string why;
++    if (cfg_.checkpoint_inside == 0)
++        why = "--checkpoint-inside off";
++    else if (!cfg_.prefix_cache)
++        why = "the prefix cache is off, so nothing resumes from a checkpoint";
++    else if (cfg_.checkpoint_slots == 0)
++        why = "--checkpoint-slots 0 keeps no snapshot";
++    else if (cfg_.checkpoint_interval <= 0)
++        why = "no checkpoint interval (--checkpoint-interval 0)";
++    else if (cuts <= 0)
++        why = ckpt_snap_ok_ ? "the model's plugin takes one snapshot inside a step (a spanned "
++                              "prompt's tail snapshot), not several: it exports no rad_arch_ckpt_cuts"
++                            : "the model's plugin takes no snapshot inside a step: it exports no "
++                              "rad_arch_ckpt_cuts";
++    else if (cfg_.prefill_span > 1)
++        why = "--prefill-span carries several intervals a step already, and writes no checkpoint "
++              "inside a span";
++    else if (cfg_.prefix_exact && !asked)
++        why = "--prefix-resume exact resumes only where a cold run's chunk starts, and a resume "
++              "point inside a chunk recomputes the rest of it in another partition, which no kernel "
++              "promises to round alike; name --checkpoint-inside on where this model's prefill is "
++              "shown partition-invariant, or --prefix-resume nearest";
++    if (!why.empty()) {
++        RAD_INFO("checkpoint inside: off -- %s; every checkpoint interval splits a prefill chunk%s",
++                 why.c_str(), asked ? " (--checkpoint-inside on was asked for)" : "");
++        if (asked) decide("--checkpoint-inside", "off", why);
++        return;
++    }
++    cfg_.ckpt_inside_cuts = cuts;
++    const std::string how =
++        fmt("a prefill alone in its step takes up to %d checkpoints inside its chunk (the model's "
++            "plugin takes %d%s), so the interval no longer splits it%s", cuts, plugin_cuts,
++            plugin_cuts > cuts ? fmt(", the core %d", kMaxStepCkpts).c_str() : "",
++            cfg_.prefix_exact ? "; under --prefix-resume exact by --checkpoint-inside on, which "
++                                "states this model's prefill partition-invariant: a hit inside a "
++                                "cold run's chunk is bit-identical only if it is"
++                              : "");
++    RAD_INFO("checkpoint inside: on -- %s", how.c_str());
++    decide("--checkpoint-inside", "on", how);
++}
++
++void Engine::auto_chunk() {
++    AutoChunkGate gate;
++    gate.named_max        = cfg_.given.count("--max-num-batched-tokens") > 0;
++    gate.max_not_default  = !gate.named_max && cfg_.max_tok != kAutoChunkBase;
++    gate.tp               = cfg_.tp != 1 || ranks_.size() != 1;
++    gate.deterministic    = cfg_.deterministic;
++    gate.debug_graph      = cfg_.debug_graph;
++    gate.calib_or_kld     = cfg_.calib() || cfg_.kld();
++    gate.disk_tier        = cfg_.weights_disk_tier;
++    gate.no_host_pool     = cfg_.host_pool_mib <= 0;
++    gate.lora             = cfg_.lora.enabled();
++    gate.cvec             = cvec_.loaded();
++    gate.host_backend     = device_is_host();
++    gate.span             = cfg_.prefill_span > 1;
++    gate.kv_resident      = cfg_.kv_resident > 0;
++    gate.placement        = cfg_.placement != "auto" && cfg_.placement != "expert_tiered";
++    gate.generator        = arch_probe_.gen_rows > 0 || arch_probe_.step_rows > 0;
++    const std::string skip = autochunk_skip_reason(gate);
++    if (!skip.empty()) {
++        RAD_INFO("prefill chunk: %lld tokens%s -- the automatic choice does not apply: %s",
++                 (long long)cfg_.max_tok, gate.named_max ? " as named" : " kept", skip.c_str());
++        return;
++    }
++    Rank& r0 = *ranks_[0];
++    if (const int ds = rad_dev_set(r0.device); ds < 0) {
++        RAD_INFO("prefill chunk: %lld tokens kept -- the automatic choice does not apply: the card could not be "
++                 "selected for the sizing declares (%s); name --max-num-batched-tokens to choose",
++                 (long long)cfg_.max_tok, rad_strerror(ds));
++        return;
++    }
++    auto size_declare = [&](int64_t tok, Program* out) {
++        const int64_t keep = cfg_.max_tok;
++        cfg_.max_tok = tok;   /* the sampler's planes are sized from it (declare_sampler) */
++        const RadBuildCtx bc = build_ctx(r0.index, tok);
++        const int st = rad_tools_declare(plugins_, meta_, bc, out,
++                                         [this](RadBuilder* bb, int64_t lw) {
++                                             return declare_sampler(0, bb, lw, true);
++                                         },
++                                         nullptr, sources(), false, nullptr, &expert_profile_);
++        cfg_.max_tok = keep;
++        return st;
++    };
++    Program p0, p1;
++    int st = size_declare(kAutoChunkBase, &p0);
++    if (st >= 0) st = size_declare(kAutoChunkCap, &p1);
++    if (st < 0) {
++        RAD_INFO("prefill chunk: %lld tokens kept -- the sizing declare failed (%s); name "
++                 "--max-num-batched-tokens to choose", (long long)kAutoChunkBase, rad_strerror(st));
++        return;
++    }
++    WeightFootprint wf;
++    weight_footprint(p0, &wf, TablePlacement::Vram, TablePlacement::Disk, device_is_host(), file_ != nullptr);
++    if (!wf.routed || wf.experts <= 0) {   /* a dense model reads nothing from host memory */
++        RAD_INFO("prefill chunk: %lld tokens kept -- the model has no routed experts to read from host memory",
++                 (long long)kAutoChunkBase);
++        return;
++    }
++
++    VramFacts f{};
++    RadDeviceProps props{};
++    rad_dev_props(r0.device, &props);
++    f.capacity = props.vram_bytes;
++    f.free     = props.vram_free;
++    f.unified  = props.unified != 0;
++    f.host_pinned = f.unified ? cfg_.host_pool_mib * ((int64_t)1 << 20) : 0;
++    arena_plan_bytes(p0, nullptr, &f.arena);
++    int64_t arena1 = 0;
++    arena_plan_bytes(p1, nullptr, &arena1);
++    f.statics = wf.statics;
++    f.experts = wf.experts;
++    f.lends   = VMem::supported();
++    f.expert_floor = expert_vram_floor(wf, cfg_.host_pool_mib * ((int64_t)1 << 20));
++    {
++        const int64_t ctx = cfg_.max_ctx ? cfg_.max_ctx : meta_.n_ctx_train;
++        const int64_t MiB = (int64_t)1 << 20;
++        KVManager probe;
++        probe.set_drafter_window_snapshot(drafter_window_snap(p0));
++        if (declare_ring_windows(probe, p0) == RAD_OK && probe.plan_groups(p0.kv_groups, cfg_) == RAD_OK) {
++            f.kv_ceiling = probe.ceiling(ctx);
++            f.kv_fixed   = probe.fixed_bytes();
++            const int64_t cap_mib = f.kv_ceiling > 0 ? (f.kv_ceiling + MiB - 1) / MiB : f.capacity / MiB;
++            const int64_t need = probe.pool_mib_for_tokens(std::max<int64_t>(ctx, 1), cap_mib);
++            if (need >= 0) f.kv_one = need * MiB;
++            f.kv_one = std::max(f.kv_one, (f.kv_fixed + MiB - 1) / MiB * MiB);
++        }
++    }
++    VramBudget vb;
++    if (vram_budget_trial(cfg_, { f }, &vb) < 0) {
++        RAD_INFO("prefill chunk: %lld tokens kept -- the card's split could not be estimated before "
++                 "the model is declared; name --max-num-batched-tokens to choose",
++                 (long long)kAutoChunkBase);
++        return;
++    }
++    AutoChunkIn in;
++    in.expert_bytes   = wf.experts;
++    in.resident_bytes = vb.experts;
++    in.arena_base     = f.arena;
++    in.arena_cap      = arena1;
++    in.vram_capacity  = f.capacity;
++    const AutoChunkOut out = autochunk_choose(in);
++    if (out.staged_bytes <= 0) {   /* every expert is on the card: the default stands */
++        RAD_INFO("prefill chunk: %lld tokens kept -- every routed expert is on the card, none is read from "
++                 "host memory", (long long)kAutoChunkBase);
++        return;
++    }
++    const std::string staged = humanb(out.staged_bytes);
++    if (out.tok <= kAutoChunkBase) {
++        RAD_INFO("prefill chunk: %lld tokens kept -- %s of routed experts are read from host memory "
++                 "a chunk, and %s",
++                 (long long)kAutoChunkBase, staged.c_str(),
++                 out.arena_limited ? "a longer chunk's activation arena would pass 1/8 of the card"
++                                   : "the link does not outlast the compute at that size");
++        return;
++    }
++    /* With checkpoints inside a chunk (resolve_ckpt_inside) the interval splits no prefill alone
++     * in its step, so it stays where it is, named or not, and resume points stay that close. */
++    const bool inside = cfg_.ckpt_inside_cuts > 0;
++    if (!inside && cfg_.given.count("--checkpoint-interval") && cfg_.checkpoint_interval < out.tok) {
++        RAD_INFO("prefill chunk: %lld tokens kept -- %s of routed experts are read from host memory "
++                 "a chunk, and a chunk of %lld would help, but --checkpoint-interval %lld splits "
++                 "every chunk first; raise both to take it", (long long)kAutoChunkBase, staged.c_str(),
++                 (long long)out.tok, (long long)cfg_.checkpoint_interval);
++        return;
++    }
++    cfg_.max_tok = out.tok;
++    chunk_raised_ = true;
++    std::string ck;
++    if (inside && cfg_.checkpoint_interval < out.tok) {
++        ck = fmt(", checkpoints every %lld kept inside it (--checkpoint-inside)",
++                 (long long)cfg_.checkpoint_interval);
++    } else if (!cfg_.given.count("--checkpoint-interval") && cfg_.checkpoint_interval < out.tok) {
++        cfg_.checkpoint_interval = out.tok;
++        ck = fmt(" and --checkpoint-interval %lld (a chunk is split at the interval first)", (long long)out.tok);
++    }
++    const std::string why =
++        fmt("%s of routed experts are read from host memory a chunk, about %.1f s at an assumed "
++            "%.0f GB/s, which %lld tokens take to compute at an assumed %.0f tokens/s; a chunk of "
++            "%lld is the next size up%s, activation arena %s of a %s card. Name "
++            "--max-num-batched-tokens%s to choose your own",
++            staged.c_str(), (double)out.staged_bytes / kAutoChunkLinkBps, kAutoChunkLinkBps / 1e9,
++            (long long)out.wanted_tok, kAutoChunkComputeTokS, (long long)out.tok,
++            out.arena_limited ? " but the arena share holds it back" : (out.tok >= kAutoChunkCap ? " (the cap)" : ""),
++            humanb(out.arena_at_tok).c_str(), humanb(f.capacity).c_str(),
++            ck.empty() || inside ? "" : " and --checkpoint-interval");
++    RAD_INFO("prefill chunk: --max-num-batched-tokens %lld%s: %s", (long long)out.tok, ck.c_str(), why.c_str());
++    decide("--max-num-batched-tokens", std::to_string(cfg_.max_tok), why);
++    if (!ck.empty() && !inside)
++        decide("--checkpoint-interval", std::to_string(cfg_.checkpoint_interval),
++               "follows the chosen prefill chunk: a chunk is split at the interval first");
++}
++
+ int Engine::declare() {
+     /* An architecture that declares no streamed ops cannot stream, so with --kv-resident set on one
+      * the flag is turned off here, with the decision named, before anything is planned for it. */
+@@ -1760,6 +1985,7 @@ int Engine::declare() {
+          * a tail snapshot can be taken inside the last chunk: the plugin cuts its step for it and
+          * a hit resumes at the nearest snapshot (the exact grid snapshots where a chunk starts). */
+         cfg_.ckpt_stage = ckpt_snap_ok_ && !cfg_.prefix_exact;
++        resolve_ckpt_inside();
+         if (draft_tree_) {
+             const char* why = "the model's plugin measured a gain with them";
+             RAD_INFO("draft trees: asked -- %s", why);
+@@ -1986,6 +2212,7 @@ int Engine::declare() {
+      * may derive its expert-parallel split from it (rad_expert_profile), which every rank must
+      * see alike. */
+     RAD_TRY(expert_profile_load());
++    auto_chunk();
+ 
+     /* Declare once per rank (rank and world_size in RadBuildCtx; the plugin declares dimensions
+      * already divided, spec §9), every rank concurrently on its own thread. Concurrency is
+@@ -2273,14 +2500,12 @@ void Engine::probe_arena_levels() {
+     lo = std::max<int64_t>(lo, 256);
+     arena_span_rows_ = 0;
+     const int64_t span_rows = cfg_.prefill_span > 1 ? prefill_shared_tok(cfg_) : 0;
+-    const int64_t ladder_cap = span_rows > 0 ? std::min(span_rows, cfg_.max_tok) : cfg_.max_tok;
+-    std::vector<int64_t> want;
+-    for (int64_t R = lo; R < ladder_cap; R *= 4) want.push_back(R);
+-    if (span_rows >= lo && span_rows < cfg_.max_tok &&
+-        std::find(want.begin(), want.end(), span_rows) == want.end()) {
+-        want.push_back(span_rows);
+-        std::sort(want.begin(), want.end());
+-    }
++    const std::vector<int64_t> want = arena_ladder(lo, cfg_.max_tok, span_rows, chunk_raised_);
++    if (chunk_raised_)
++        RAD_INFO("activation arena: no level above %lld tokens for the raised chunk of %lld, as at the "
++                 "default chunk of %lld, so every step above that size stages the pooled experts",
++                 (long long)(want.empty() ? 0 : want.back()), (long long)cfg_.max_tok,
++                 (long long)kAutoChunkBase);
+ 
+     /* One sizing declare per (level, rank), all in parallel: they select and initialise nothing,
+      * so they share no state. */
+diff --git a/core/mem/kv.cpp b/core/mem/kv.cpp
+index 3798c105..71d994ee 100644
+--- a/core/mem/kv.cpp
++++ b/core/mem/kv.cpp
+@@ -330,20 +330,30 @@ int KVManager::plan_groups(const std::vector<KVGroupInfo>& groups, const Config&
+         if (p.runtime_win && !p.zero)
+             fixed += align_up(max_seqs_ * p.ring_blocks_max() * p.bytes_per_block, RAD_ALIGN_UNIT);
+ 
+-    /* The checkpoint stage (ckpt_stage): one snapshot of the linear state, where a lone spanned
+-     * prefill may take its tail snapshot inside its last chunk (--prefill-span above 1,
+-     * --prefill-tail-snapshot on), the engine snapshots into a prefix cache and the slot carries
+-     * no window. */
++    /* The checkpoint stage (ckpt_stage): snapshots of the linear state taken inside a step, where
++     * the engine snapshots into a prefix cache and the slot carries no window. One, where a lone
++     * spanned prefill may take its tail snapshot inside its last chunk (--prefill-span above 1,
++     * --prefill-tail-snapshot on); Config::ckpt_inside_cuts of them, where a lone prefill's
++     * interval checkpoints lie inside its chunk (--checkpoint-inside), one for each. */
+     stage_bytes_ = 0;
++    stage_slots_ = 0;
++    stage_slot_bytes_ = 0;
++    stage_snap_bytes_ = 0;
+     {
+         /* At the declared dtypes, as the plugin snaps the state (rad_ckpt_snap);
+          * checkpoint_stage_out narrows it on the way to the host slot. */
+         int64_t lin = 0;
+         for (const auto& p : plans_) if (p.stateful() && !p.zero) lin += p.bytes_per_state;
+-        if (cfg.ckpt_stage && cfg.prefill_span > 1 && cfg.prefill_tail_snapshot &&
+-            cfg.prefix_cache && cfg.checkpoint_slots != 0 && window_ck_bytes_ == 0 && lin > 0 &&
+-            lin == checkpoint_live_bytes_)
+-            stage_bytes_ = lin;
++        const int64_t want = cfg.ckpt_inside_count() > 0 ? cfg.ckpt_inside_count()
++                           : (cfg.ckpt_stage && cfg.prefill_span > 1 && cfg.prefill_tail_snapshot) ? 1
++                           : 0;
++        if (want > 0 && cfg.prefix_cache && cfg.checkpoint_slots != 0 && window_ck_bytes_ == 0 &&
++            lin > 0 && lin == checkpoint_live_bytes_) {
++            stage_snap_bytes_ = lin;
++            stage_slot_bytes_ = align_up(lin, RAD_ALIGN_UNIT);
++            stage_slots_ = want;
++            stage_bytes_ = stage_slot_bytes_ * (want - 1) + lin;
++        }
+     }
+     if (stage_bytes_ > 0) fixed += align_up(stage_bytes_, RAD_ALIGN_UNIT);
+ 
+@@ -2154,8 +2164,9 @@ void KVManager::ckpt_stage_layout(std::vector<int64_t>* off, std::vector<int64_t
+ }
+ 
+ int KVManager::checkpoint_stage_rest(const int32_t* slots, int n, RadStream s,
+-                                     const std::function<bool(size_t, int64_t)>& skip) {
+-    if (!stage_) return RAD_E_STATE;
++                                     const std::function<bool(size_t, int64_t)>& skip, int k) {
++    char* stage = static_cast<char*>(ckpt_stage(k));
++    if (!stage) return RAD_E_STATE;
+     if (!slots || n < (int)plans_.size()) return RAD_E_INVAL;
+     int64_t off = 0;
+     for (size_t g = 0; g < plans_.size(); ++g) {
+@@ -2166,22 +2177,24 @@ int KVManager::checkpoint_stage_rest(const int32_t* slots, int n, RadStream s,
+             if (skip(g, l)) continue;
+             void* st = slots[g] >= 0 ? state_ptr((int32_t)g, (int32_t)l, slots[g]) : nullptr;
+             if (!st) return RAD_E_STATE;
+-            RAD_TRY(rad_memcpy_async((char*)stage_ + off + l * nbytes, st, nbytes, s));
++            RAD_TRY(rad_memcpy_async(stage + off + l * nbytes, st, nbytes, s));
+         }
+         off += nbytes * p.n_layers;
+     }
+     return RAD_OK;
+ }
+ 
+-int KVManager::checkpoint_stage_out(int32_t ck, RadStream s) {
+-    if (!stage_) return RAD_E_STATE;
++int KVManager::checkpoint_stage_out(int32_t ck, RadStream s, int k) {
++    const char* stage = static_cast<const char*>(ckpt_stage(k));
++    if (!stage) return RAD_E_STATE;
++    const int64_t one = stage_snap_bytes_;   /* one snapshot, not the stride between two */
+     if (!ck_store_ || !ck_store_->in_use(ck)) {
+         RAD_ERR("checkpoint stage: the store does not hold slot %d", (int)ck);
+         return RAD_E_INVAL;
+     }
+     char* dst = (char*)checkpoint_ptr(ck);
+     if (!dst) return RAD_E_INVAL;
+-    if (!ck_narrow_) return rad_memcpy_async(dst, stage_, stage_bytes_, s);
++    if (!ck_narrow_) return rad_memcpy_async(dst, stage, one, s);
+     /* Narrowed groups convert on the way out: the stage holds each group's layers packed at the
+      * declared dtype, the slot at the stored one, so a group is one row either way. */
+     int64_t from = 0, to = 0;
+@@ -2189,13 +2202,13 @@ int KVManager::checkpoint_stage_out(int32_t ck, RadStream s) {
+         if (!p.stateful()) continue;
+         const int64_t live = p.layer_bytes_per_state() * p.n_layers;
+         const int64_t kept = p.ck_layer_bytes_per_state() * p.n_layers;
+-        if (from + live > stage_bytes_ || to + kept > checkpoint_bytes_) return RAD_E_STATE;
++        if (from + live > one || to + kept > checkpoint_bytes_) return RAD_E_STATE;
+         if (p.ck_dtype == p.dtype) {
+-            RAD_TRY(rad_memcpy_async(dst + to, (const char*)stage_ + from, live, s));
++            RAD_TRY(rad_memcpy_async(dst + to, stage + from, live, s));
+         } else {
+             const int64_t n = live / rad_dtype_bytes(p.dtype, 1);
+             RAD_TRY(rad_memcpy_2d_cvt_async(dst + to, kept, (int)p.ck_dtype,
+-                                            (const char*)stage_ + from, live, (int)p.dtype, n, 1,
++                                            stage + from, live, (int)p.dtype, n, 1,
+                                             s));
+         }
+         from += live;
+diff --git a/core/mem/kv.h b/core/mem/kv.h
+index 43a00ab0..07e6499e 100644
+--- a/core/mem/kv.h
++++ b/core/mem/kv.h
+@@ -707,18 +707,28 @@ public:
+      * Planned (plan_groups) where the engine snapshots linear state into a prefix cache and the
+      * slot has no window section, under Config::ckpt_stage (the plugin cuts its step at a tail
+      * snapshot and --prefix-resume is nearest); 0 bytes and a null stage otherwise, which keeps
+-     * every checkpoint at a chunk's end. */
++     * every checkpoint at a chunk's end.
++     *
++     * Several snapshots, one after another at ckpt_stage_slot_bytes() apart, where a step carries
++     * several checkpoints inside it (Config::ckpt_inside_cuts, rad_ckpt_snap_at): checkpoint k of
++     * the step is snapshot k. */
+     int64_t ckpt_stage_bytes() const { return stage_bytes_; }
+-    void*   ckpt_stage() const { return stage_; }
++    int64_t ckpt_stage_slots() const { return stage_slots_; }
++    /* The distance between two snapshots of the stage: one snapshot's bytes, aligned. */
++    int64_t ckpt_stage_slot_bytes() const { return stage_slot_bytes_; }
++    void*   ckpt_stage(int k = 0) const {
++        if (!stage_ || k < 0 || k >= stage_slots_) return nullptr;
++        return static_cast<char*>(stage_) + (int64_t)k * stage_slot_bytes_;
++    }
+     /* Per group (by index): the group's offset in the stage and its bytes a layer, -1 / 0 for a
+      * group with no state. */
+     void    ckpt_stage_layout(std::vector<int64_t>* off, std::vector<int64_t>* lb) const;
+-    /* The live slots' state of every stateful (group, layer) `skip` does not name into the stage,
+-     * on `s`: the layers a step with a checkpoint inside it left alone. */
++    /* The live slots' state of every stateful (group, layer) `skip` does not name into the stage's
++     * snapshot `k`, on `s`: the layers a step with a checkpoint inside it left alone. */
+     int     checkpoint_stage_rest(const int32_t* state_slots, int n_slots, RadStream s,
+-                                  const std::function<bool(size_t, int64_t)>& skip);
+-    /* The stage into checkpoint slot `ck`, as one copy on `s`. */
+-    int     checkpoint_stage_out(int32_t ck, RadStream s);
++                                  const std::function<bool(size_t, int64_t)>& skip, int k = 0);
++    /* The stage's snapshot `k` into checkpoint slot `ck`, as one copy on `s`. */
++    int     checkpoint_stage_out(int32_t ck, RadStream s, int k = 0);
+ 
+     /* ---------------- window snapshots (the sliding-window half of a prefix hit) ----------------
+      * A WINDOW group keeps only the blocks its window can still read, so the prefix cache's block
+@@ -823,6 +833,9 @@ private:
+     int64_t   window_ck_bytes_ = 0;   /* the window section of checkpoint_bytes_ */
+     std::vector<RadCopySeg> ck_segs_; /* C-05: reusable copy list for checkpoint_copy() */
+     int64_t   stage_bytes_ = 0;       /* ckpt_stage_bytes */
++    int64_t   stage_slots_ = 0;       /* ckpt_stage_slots */
++    int64_t   stage_slot_bytes_ = 0;  /* ckpt_stage_slot_bytes: the stride, one snapshot aligned */
++    int64_t   stage_snap_bytes_ = 0;  /* one snapshot's bytes */
+     void*     stage_ = nullptr;
+     int64_t   stage_off_ = 0;         /* in the pool */
+     std::vector<StateClear> clears_;                  /* grabbed slots the engine must zero */
+diff --git a/core/plugin/loader.cpp b/core/plugin/loader.cpp
+index b914f273..e58ea0b6 100644
+--- a/core/plugin/loader.cpp
++++ b/core/plugin/loader.cpp
+@@ -330,6 +330,9 @@ int Registry::commit_(Staged& s, int order) {
+         /* Optional: absent means one engine at a time (rad_engine_claim). */
+         if (auto m_fn = dl_fn<int (*)(void)>(s.handle, "rad_arch_multi_instance"))
+             p.arch_multi_instance = m_fn() != 0;
++        /* Optional: absent means no several checkpoints inside a step (--checkpoint-inside). */
++        if (auto k_fn = dl_fn<int (*)(void)>(s.handle, "rad_arch_ckpt_cuts"))
++            p.arch_ckpt_cuts = std::max(k_fn(), 0);
+ 
+         /* Optional: answers what the core needs before it builds the RadBuildCtx for declare.
+          * Absent means every answer is zero (rad_builder.h). */
+diff --git a/core/plugin/registry.h b/core/plugin/registry.h
+index 7e84d902..a1cbe665 100644
+--- a/core/plugin/registry.h
++++ b/core/plugin/registry.h
+@@ -121,6 +121,10 @@ struct Plugin {
+     /* Optional (rad_builder.h, rad_arch_multi_instance); absent is false: the plugin backs one
+      * engine at a time (rad_engine_claim). */
+     bool arch_multi_instance = false;
++    /* Optional (rad_builder.h, rad_arch_ckpt_cuts); absent is 0: the plugin takes at most the one
++     * checkpoint inside a step RadArchProbe::ckpt_snap_ok declares, and --checkpoint-inside does
++     * not apply. */
++    int  arch_ckpt_cuts = 0;
+     /* A video generator's reference conditioning (rad_builder.h); null for one without. */
+     int64_t (*arch_video_pack)(const RadVideoGeom*, const int32_t*, int32_t*, int32_t*, int32_t*,
+                                int32_t*, float*, int64_t) = nullptr;
+diff --git a/core/rad_core.h b/core/rad_core.h
+index 9afdd225..8da9fb3b 100644
+--- a/core/rad_core.h
++++ b/core/rad_core.h
+@@ -1301,6 +1301,33 @@ struct Config {
+      * The engine sets it at startup where the plugin can cut a step at a tail snapshot and
+      * --prefix-resume is nearest; a KVManager planned without it (a test, a tool) carves none. */
+     bool    ckpt_stage = false;
++    /* --checkpoint-inside auto|on|off: whether checkpoint-interval snapshots of a prefill alone in
++     * its step may lie inside its chunk, taken there by the plugin (rad_arch_ckpt_cuts), so the
++     * chunk is not split at every interval and --max-num-batched-tokens and the prefix-resume
++     * points are chosen apart. -1 auto: on under --prefix-resume nearest where the plugin serves it,
++     * off under exact (a resume inside a cold run's chunk recomputes its tokens in another
++     * partition, which no kernel promises to round alike). 1 on: under exact too, where the
++     * operator has shown the model's prefill partition-invariant (the exact grid becomes the
++     * interval). 0 off: every interval splits the chunk, as before. */
++    int     checkpoint_inside = -1;
++    /* Engine-internal, not a flag: the most checkpoints a prefill alone in its step carries inside
++     * it, 0 where none does (Engine::resolve_ckpt_inside, from --checkpoint-inside, the plugin and
++     * --max-num-batched-tokens over the interval). The scheduler plans by it and the checkpoint
++     * stage (KVManager::ckpt_stage) holds that many snapshots. */
++    int64_t ckpt_inside_cuts = 0;
++    /* How many checkpoints a prefill alone in its step takes inside its chunk under this
++     * configuration: ckpt_inside_cuts, but no more than the intervals --max-num-batched-tokens
++     * crosses (a chunk with more ends at the next one, Scheduler::plan_chunk), and at least one (a
++     * chunk of one interval still takes the prompt's tail snapshot inside its last chunk); 0 where
++     * none does. The checkpoint stage (KVManager::plan_groups) and the scheduler
++     * (ChunkGeometry::inside) size by the same count. */
++    int64_t ckpt_inside_count() const {
++        if (ckpt_inside_cuts <= 0 || checkpoint_interval <= 0 || prefill_span > 1 || !prefix_cache ||
++            checkpoint_slots == 0)
++            return 0;
++        const int64_t by_budget = max_tok / checkpoint_interval;
++        return by_budget < 1 ? 1 : by_budget < ckpt_inside_cuts ? by_budget : ckpt_inside_cuts;
++    }
+     /* --prefix-resume exact|nearest.
+      * - exact (the default): a prefix hit resumes only on the grid an idle server's cold prefill
+      *   chunks the same prompt on (ChunkGeometry::grid), and a prompt's tail snapshot is taken
+diff --git a/core/runtime/ctx.h b/core/runtime/ctx.h
+index 9bdc3a57..e43b1b19 100644
+--- a/core/runtime/ctx.h
++++ b/core/runtime/ctx.h
+@@ -336,23 +336,37 @@ public:
+      * checkpoint slot; per KV group, the sequence's committed state slot (-1: not stateful), the
+      * group's offset in the stage and its bytes a layer. Disarmed (stage null) for every other
+      * step. */
++    /* Several checkpoints inside the step (--checkpoint-inside, rad_ckpt_snap_at): `cuts` are
++     * their rows, ascending, the first the batch's ckpt_cut, and checkpoint k's snapshot is the
++     * stage's k-th, `stride` bytes after the one before (KVManager::ckpt_stage(k)). One cut for the
++     * single checkpoint rad_ckpt_snap takes. */
+     void set_ckpt_snap(void* stage, const std::vector<int32_t>& slot,
+-                       const std::vector<int64_t>& off, const std::vector<int64_t>& lb) {
++                       const std::vector<int64_t>& off, const std::vector<int64_t>& lb,
++                       const int32_t* cuts = nullptr, int n_cuts = 0, int64_t stride = 0) {
+         snap_stage_ = stage;
+         snap_slot_ = slot;
+         snap_off_ = off;
+         snap_lb_ = lb;
+-        snap_done_.resize(kv_.size());
+-        for (size_t g = 0; g < kv_.size(); ++g) snap_done_[g].assign(kv_[g].layer_slot.size(), 0);
++        snap_stride_ = stride;
++        snap_cuts_.assign(cuts, cuts + (cuts && n_cuts > 0 ? n_cuts : 0));
++        const size_t n = std::max<size_t>(snap_cuts_.size(), 1);
++        snap_done_.assign(n, {});
++        for (auto& d : snap_done_) {
++            d.resize(kv_.size());
++            for (size_t g = 0; g < kv_.size(); ++g) d[g].assign(kv_[g].layer_slot.size(), 0);
++        }
+     }
+-    int ckpt_snap(rad_kvgroup g, int layer);
++    int ckpt_snap(rad_kvgroup g, int layer) { return ckpt_snap_at(g, layer, 0); }
++    int ckpt_snap_at(rad_kvgroup g, int layer, int k);
++    /* The armed step's cuts (rad_ckpt_cuts): their count, the rows into *rows; 0 unarmed. */
++    int ckpt_cuts(const int32_t** rows) const;
+     /* Whether the armed step snapshotted group `g`'s pool layer `li` (a group-local index, as the
+-     * stage lays it out); a layer the step left alone holds the snapshot's state at the step's end
+-     * and the engine copies it in (Engine::save_checkpoints). */
+-    bool ckpt_snapped(size_t g, int64_t li) const {
+-        if (g >= snap_done_.size()) return false;
++     * stage lays it out) into snapshot `k`; a layer the step left alone holds the snapshot's state
++     * at the step's end and the engine copies it in (Engine::save_checkpoints). */
++    bool ckpt_snapped(size_t g, int64_t li, int k = 0) const {
++        if (k < 0 || (size_t)k >= snap_done_.size() || g >= snap_done_[(size_t)k].size()) return false;
+         for (size_t i = 0; i < kv_[g].layer_slot.size(); ++i)
+-            if (kv_[g].layer_slot[i] == li && snap_done_[g][i]) return true;
++            if (kv_[g].layer_slot[i] == li && snap_done_[(size_t)k][g][i]) return true;
+         return false;
+     }
+ 
+@@ -833,7 +847,9 @@ private:
+     void*                snap_stage_ = nullptr;
+     std::vector<int32_t> snap_slot_;
+     std::vector<int64_t> snap_off_, snap_lb_;
+-    std::vector<std::vector<uint8_t>> snap_done_;   /* [group][model layer] snapshotted */
++    std::vector<std::vector<std::vector<uint8_t>>> snap_done_;   /* [k][group][model layer] */
++    std::vector<int32_t> snap_cuts_;        /* set_ckpt_snap: the rows of the step's cuts */
++    int64_t              snap_stride_ = 0;  /* bytes from one snapshot of the stage to the next */
+     ResidencyTable* residency_ = nullptr;
+     OpStager*       stager_ = nullptr;
+     bool            staging_ = false;     /* the stager armed for the pass being issued */
+diff --git a/core/runtime/issue.cpp b/core/runtime/issue.cpp
+index e798680b..e7fead11 100644
+--- a/core/runtime/issue.cpp
++++ b/core/runtime/issue.cpp
+@@ -1619,8 +1619,17 @@ int64_t rad::Ctx::kv_layer_index(rad_kvgroup g, int layer) const {
+  * layer, on the current lane. The stage is laid out as KVManager::checkpoint_copy lays a slot out
+  * (group by group in plan order, a layer's state after another), so the engine moves it to the
+  * host slot in one copy (Engine::save_checkpoints). */
+-int rad::Ctx::ckpt_snap(rad_kvgroup g, int layer) {
++int rad::Ctx::ckpt_snap_at(rad_kvgroup g, int layer, int k) {
+     if (!snap_stage_ || !batch_ || batch_->ckpt_cut <= 0) return RAD_OK;
++    /* The engine armed as many snapshots as the batch has cuts (Engine::ckpt_stage_arm); one past
++     * them would write past the stage. */
++    const int n_cuts = std::max<int>((int)snap_cuts_.size(), 1);
++    if (k < 0 || k >= n_cuts || (k > 0 && snap_stride_ <= 0)) {
++        step_fail_ = fmt("rank %d: rad_ckpt_snap_at names checkpoint %d of a step with %d inside "
++                         "it", rank_, k, n_cuts);
++        step_status_ = RAD_E_STATE;
++        return RAD_E_STATE;
++    }
+     if (g >= kv_.size() || g >= snap_slot_.size() || snap_slot_[g] < 0 || snap_off_[g] < 0 ||
+         !kv_[g].base) {
+         step_fail_ = fmt("rank %d: rad_ckpt_snap names KV group %u, which holds no state the "
+@@ -1639,18 +1648,44 @@ int rad::Ctx::ckpt_snap(rad_kvgroup g, int layer) {
+     }
+     const char* src = static_cast<const char*>(b.base) + kv_binding_offset(b, li) +
+                       (int64_t)snap_slot_[g] * lb;
+-    char* dst = static_cast<char*>(snap_stage_) + snap_off_[g] + li * lb;
++    char* dst = static_cast<char*>(snap_stage_) + (int64_t)k * snap_stride_ + snap_off_[g] +
++                li * lb;
+     const int rc = rad_memcpy_async(dst, src, lb, cur_stream());
+     if (rc < 0 && step_status_ >= 0) step_status_ = rc;
+-    if (rc >= 0 && g < snap_done_.size() && (size_t)layer < snap_done_[g].size())
+-        snap_done_[g][(size_t)layer] = 1;
++    auto& done = snap_done_[(size_t)k];
++    if (rc >= 0 && g < done.size() && (size_t)layer < done[g].size())
++        done[g][(size_t)layer] = 1;
+     return rc;
+ }
+ 
++int rad::Ctx::ckpt_cuts(const int32_t** rows) const {
++    if (rows) *rows = nullptr;
++    if (!snap_stage_ || !batch_ || batch_->ckpt_cut <= 0) return 0;
++    /* Armed by rad_ckpt_snap's single cut: the batch's own. */
++    if (snap_cuts_.empty()) {
++        if (rows) *rows = &batch_->ckpt_cut;
++        return 1;
++    }
++    if (rows) *rows = snap_cuts_.data();
++    return (int)snap_cuts_.size();
++}
++
+ int rad_ckpt_snap(RadCtx* c, rad_kvgroup group, int layer) {
+     return c ? static_cast<rad::Ctx*>(c)->ckpt_snap(group, layer) : RAD_E_INVAL;
+ }
+ 
++int rad_ckpt_snap_at(RadCtx* c, rad_kvgroup group, int layer, int k) {
++    return c ? static_cast<rad::Ctx*>(c)->ckpt_snap_at(group, layer, k) : RAD_E_INVAL;
++}
++
++int rad_ckpt_cuts(RadCtx* c, const int32_t** rows) {
++    if (!c) {
++        if (rows) *rows = nullptr;
++        return 0;
++    }
++    return static_cast<rad::Ctx*>(c)->ckpt_cuts(rows);
++}
++
+ int rad_kv_layer_index(RadCtx* c, rad_kvgroup group, int layer) {
+     return c ? (int)static_cast<rad::Ctx*>(c)->kv_layer_index(group, layer) : -1;
+ }
+diff --git a/core/sched/batch.cpp b/core/sched/batch.cpp
+index 0076ae90..70949f4c 100644
+--- a/core/sched/batch.cpp
++++ b/core/sched/batch.cpp
+@@ -118,7 +118,7 @@ void BatchBuilder::carve(Set& s, char* h) {
+     pair(&s.h_acc,    &s.d_acc,    S);
+     pair(&s.h_cktok,  &s.d_cktok,  S);
+     pair(&s.h_ckslot, &s.d_ckslot, S);
+-    pair(&s.h_ckcu,   &s.d_ckcu,   4);
++    pair(&s.h_ckcu,   &s.d_ckcu,   kMaxStepCkpts + 4);   /* {0, c_1..c_n, n_tok} and padding */
+     pair(&s.h_out,    &s.d_out,    O);
+     pair(&s.h_dout,   &s.d_dout,   S);
+     pair(&s.h_rows,   &s.d_rows,   4 * S);
+@@ -768,7 +768,7 @@ void BatchBuilder::fini() {
+ 
+ /* ------------------------------------------------------------------ derivations */
+ int BatchBuilder::run_derivations(const StepPlan& plan, Set& s, int32_t step, int64_t n_out,
+-                                  int32_t ckpt_cut) {
++                                  const int32_t* cuts, int n_cut) {
+     if (derived_.empty()) return RAD_OK;
+ 
+     DeriveInput in;
+@@ -781,7 +781,9 @@ int BatchBuilder::run_derivations(const StepPlan& plan, Set& s, int32_t step, in
+     in.n_seq = (int64_t)plan.e.size();
+     in.n_out = n_out;
+     in.state_chunk = geo_.state_chunk;
+-    in.ckpt_cut = ckpt_cut;
++    in.ckpt_cut = n_cut > 0 ? cuts[0] : 0;
++    in.n_cuts = n_cut;
++    in.cuts = n_cut > 0 ? cuts : nullptr;
+     in.cvec_cast = cvec_cast_;
+     in.step = step;
+ 
+@@ -1214,7 +1216,9 @@ const RadBatch* BatchBuilder::build(const StepPlan& plan, const IKVManager& kv,
+      * band for separately issued decode rows. */
+     int32_t max_q_dec = 0, max_q_pf = 0;
+     int n_ck = 0;
+-    int32_t ck_cut = 0;      /* RadBatch::ckpt_cut */
++    int32_t ck_cut = 0;      /* RadBatch::ckpt_cut: the first of the step's cuts */
++    int32_t ck_rows[kMaxStepCkpts];   /* every cut, ascending (RadBatch::ckpt_cu) */
++    int n_cut = 0;
+     int64_t n_out = 0, n_dout = 0;
+     int32_t rope_mixed = 0;
+     int64_t n_mm = 0;
+@@ -1389,12 +1393,14 @@ const RadBatch* BatchBuilder::build(const StepPlan& plan, const IKVManager& kv,
+             }
+             for (int64_t q = n0; q < n_bidi; ++q) s.h_bidi[q] -= (int32_t)w0;
+         }
+-        if (e.ckpt_tok >= 0 && e.ckpt_slot >= 0 && e.ckpt_tok + 1 < e.n_tokens &&
+-            plan.draft_pass == 0) {
+-            /* A checkpoint inside the chunk (RadBatch::ckpt_cut), where the step is the one shape
++        if (plan.draft_pass == 0 && ckpt_cut_on_ && n_seq == 1 && e.is_prefill) {
++            /* Checkpoints inside the chunk (RadBatch::ckpt_cut), where the step is the one shape
+              * a plugin snapshots inside: one prefill alone (the scheduler plans a linear-state
+-             * one nowhere else). A window snapshot inside a chunk needs no cut. */
+-            if (ckpt_cut_on_ && n_seq == 1 && e.is_prefill) ck_cut = e.ckpt_tok + 1;
++             * one nowhere else). One, or several under --checkpoint-inside (ckpt_more). A window
++             * snapshot inside a chunk needs no cut. The entry is the step's only one, so its rows
++             * are the step's. */
++            n_cut = ckpt_cuts_of(e, ck_rows);
++            ck_cut = n_cut > 0 ? ck_rows[0] : 0;
+         }
+         if (e.ckpt_tok >= 0 && e.ckpt_slot >= 0) {
+             /* checkpoint_tok indexes this step's tokens: the sequence's base plus the offset the
+@@ -1463,11 +1469,12 @@ const RadBatch* BatchBuilder::build(const StepPlan& plan, const IKVManager& kv,
+                 (long long)n_tok, (long long)k);
+         return fail(RAD_E_STATE, 0, "step plan token count mismatch");
+     }
+-    /* The two pieces' bounds of a checkpoint inside the step. */
++    /* The pieces' bounds of the checkpoints inside the step: {0, c_1, ..., c_n, n_tok}, the [3]
++     * of one cut. */
+     s.h_ckcu[0] = 0;
+-    s.h_ckcu[1] = ck_cut;
+-    s.h_ckcu[2] = (int32_t)n_tok;
+-    s.h_ckcu[3] = 0;
++    for (int i = 0; i < n_cut; ++i) s.h_ckcu[1 + i] = ck_rows[i];
++    s.h_ckcu[1 + n_cut] = (int32_t)n_tok;
++    for (int i = 2 + n_cut; i < kMaxStepCkpts + 4; ++i) s.h_ckcu[i] = 0;
+ 
+     /* Scored rows (Request::score): one per token of a scoring entry's prefill chunk, in entry
+      * order (the order Engine::score_rows maps back). Appended after the sampled rows so the
+@@ -1555,7 +1562,7 @@ const RadBatch* BatchBuilder::build(const StepPlan& plan, const IKVManager& kv,
+     }
+ 
+     /* Derivations read the host staging: after the fills, before the event. */
+-    if (const int st = run_derivations(plan, s, step, n_out, ck_cut); st < 0) {
++    if (const int st = run_derivations(plan, s, step, n_out, ck_rows, n_cut); st < 0) {
+         drain_staged_ranks(ranks_.size());
+         RAD_ERR("step batch: run_derivations -> %s", rad_strerror(st));
+         return fail(st, 0, "step derivations failed");
+diff --git a/core/sched/batch.h b/core/sched/batch.h
+index 7aa51bc3..58ed5f80 100644
+--- a/core/sched/batch.h
++++ b/core/sched/batch.h
+@@ -20,6 +20,10 @@ namespace rad {
+  * into device arrays. */
+ struct CvecCastState;
+ 
++/* The most checkpoints one entry takes in a step (StepEntry::ckpt_more plus ckpt_tok's), and so
++ * the most a plugin is handed inside one step (rad_ckpt_cuts, --checkpoint-inside). */
++constexpr int kMaxStepCkpts = 8;
++
+ struct StepEntry {
+     const Request* req = nullptr;
+     uint64_t seq = 0;             /* the KV manager's key (the request id) */
+@@ -38,6 +42,13 @@ struct StepEntry {
+     int32_t conv_cursor = 0;      /* read offset inside the rolling conv window (§10) */
+     int32_t ckpt_tok = -1;        /* token index WITHIN this entry to snapshot at, or -1 */
+     int32_t ckpt_slot = -1;
++    /* Checkpoints this entry takes before ckpt_tok, inside its chunk (--checkpoint-inside, a
++     * prefill alone in its step): token indices within the entry and their slots, ascending, all
++     * below ckpt_tok, which stays the entry's deepest checkpoint (inside the chunk or at its end).
++     * 0 on every other entry. for_each_ckpt walks them all. */
++    int32_t n_ckpt_more = 0;
++    int32_t ckpt_more_tok[kMaxStepCkpts] = {};
++    int32_t ckpt_more_slot[kMaxStepCkpts] = {};
+     /* Snapshot this entry resumes from, or -1. Set only on the first step after a prefix hit; the
+      * adopted blocks cover attention only, so this is the sole carrier of the recurrent state. */
+     int32_t ckpt_restore = -1;
+@@ -79,6 +90,34 @@ struct StepEntry {
+     int32_t dev_aux = 0;
+ };
+ 
++/* Positions of checkpoints a chunk takes inside it before its deepest (Scheduler::plan_chunk,
++ * --checkpoint-inside), absolute, ascending. */
++struct InsideCkpts {
++    int     n = 0;
++    int64_t pos[kMaxStepCkpts] = {};
++};
++
++/* Every checkpoint an entry takes, by ascending row: f(tok, slot) for its ckpt_more ones, then
++ * ckpt_tok's. */
++template <class F> inline void for_each_ckpt(const StepEntry& e, F&& f) {
++    for (int32_t i = 0; i < e.n_ckpt_more; ++i) f(e.ckpt_more_tok[i], e.ckpt_more_slot[i]);
++    if (e.ckpt_slot >= 0 && e.ckpt_tok >= 0) f(e.ckpt_tok, e.ckpt_slot);
++}
++
++/* The checkpoints an entry takes inside its chunk, short of its last row (the cuts a plugin is
++ * handed, RadBatch::ckpt_cut), ascending: their rows within the entry (token index + 1) into
++ * `rows` and their slots into `slots` when not null. Returns how many, at most kMaxStepCkpts. */
++inline int ckpt_cuts_of(const StepEntry& e, int32_t* rows, int32_t* slots = nullptr) {
++    int n = 0;
++    for_each_ckpt(e, [&](int32_t tok, int32_t slot) {
++        if (tok + 1 >= e.n_tokens || n >= kMaxStepCkpts) return;
++        rows[n] = tok + 1;
++        if (slots) slots[n] = slot;
++        ++n;
++    });
++    return n;
++}
++
+ struct StepPlan {
+     std::vector<StepEntry> e;
+     int64_t n_tok = 0;
+@@ -235,7 +274,7 @@ private:
+         int32_t *h_tok = nullptr, *h_pos = nullptr, *h_cu = nullptr, *h_sid = nullptr;
+         int32_t *h_q = nullptr, *h_ctx = nullptr, *h_acc = nullptr, *h_parent = nullptr;
+         int32_t *h_cktok = nullptr, *h_ckslot = nullptr;
+-        int32_t *h_ckcu = nullptr, *d_ckcu = nullptr;   /* [3] RadBatch::ckpt_cu */
++        int32_t *h_ckcu = nullptr, *d_ckcu = nullptr;   /* [n + 2] RadBatch::ckpt_cu */
+         int32_t *h_out = nullptr;      /* [n_out] which of this step's tokens want logits */
+         int32_t *h_dout = nullptr;     /* [n_draft_out] a history pass's round-1 rows */
+         int32_t *d_tok = nullptr, *d_pos = nullptr, *d_cu = nullptr, *d_sid = nullptr;
+@@ -455,7 +494,7 @@ private:
+     /* Reserve `need` bytes of the ring, waiting for old uploads when it is full. */
+     int  reserve(int64_t need, int64_t* off);
+     int  run_derivations(const StepPlan& plan, Set& s, int32_t step, int64_t n_out,
+-                         int32_t ckpt_cut);
++                         const int32_t* cuts, int n_cut);
+     int  build_groups(const StepPlan& plan, const IKVManager& kv, Set& s, Out& o, int step,
+                       uint64_t* bad_seq = nullptr);
+ };
+diff --git a/core/sched/derive.cpp b/core/sched/derive.cpp
+index 01a6c919..29ac5e98 100644
+--- a/core/sched/derive.cpp
++++ b/core/sched/derive.cpp
+@@ -396,7 +396,8 @@ static int d_prefill_tail(const DeriveInput& in, int32_t* out, int64_t cap, int6
+     out[0] = (int32_t)m;
+     if (m == in.n_tok) return RAD_OK;
+     const int64_t size = 4 + 2 * in.n_seq - p.n_seq_decode + (in.rope_pos ? 5 : 2) * m;
+-    if (size + (in.ckpt_cut ? 3 : 0) > cap) return RAD_E_FULL;
++    const int n_cut = in.ckpt_cut ? std::max<int32_t>(in.n_cuts, 1) : 0;
++    if (size + (n_cut ? n_cut + 2 : 0) > cap) return RAD_E_FULL;
+     int32_t* cu = out + 2;
+     int32_t* pf_cu = cu + in.n_seq + 1;
+     int32_t* ids = pf_cu + in.n_seq - p.n_seq_decode + 1;
+@@ -422,13 +423,16 @@ static int d_prefill_tail(const DeriveInput& in, int32_t* out, int64_t cap, int6
+     for (int64_t i = p.n_seq_decode; i <= in.n_seq; ++i)
+         pf_cu[i - p.n_seq_decode] = cu[i] - out[1];
+     *produced = size;
+-    if (in.ckpt_cut) {
+-        /* A checkpoint cut belongs to a single prefill sequence. Translate it from
+-         * original rows into that sequence's retained suffix. */
++    if (n_cut) {
++        /* A checkpoint cut belongs to a single prefill sequence. Translate each from original
++         * rows into that sequence's retained suffix: {0, c_1, ..., c_n, m}, the [3] of one. */
+         out[size] = 0;
+-        out[size + 1] = (int32_t)std::clamp<int64_t>(in.ckpt_cut - ids[0], 0, m);
+-        out[size + 2] = (int32_t)m;
+-        *produced += 3;
++        for (int i = 0; i < n_cut; ++i) {
++            const int32_t c = in.n_cuts > 0 && in.cuts ? in.cuts[i] : in.ckpt_cut;
++            out[size + 1 + i] = (int32_t)std::clamp<int64_t>(c - ids[0], 0, m);
++        }
++        out[size + 1 + n_cut] = (int32_t)m;
++        *produced += n_cut + 2;
+     }
+     return RAD_OK;
+ }
+diff --git a/core/sched/derive.h b/core/sched/derive.h
+index a235009d..499b1be9 100644
+--- a/core/sched/derive.h
++++ b/core/sched/derive.h
+@@ -37,7 +37,9 @@ struct DeriveInput {
+     int64_t         n_out = 0;
+     int64_t         state_chunk = 1;        /* the resolved linear-state chunk length */
+     int32_t         conv_window = 1;        /* conv_width - 1 + max_spec */
+-    int32_t         ckpt_cut = 0;           /* interior checkpoint row cut, or 0 */
++    int32_t         ckpt_cut = 0;           /* interior checkpoint row cut, or 0: the first */
++    int32_t         n_cuts = 0;             /* every interior cut (--checkpoint-inside), or 0 */
++    const int32_t*  cuts = nullptr;         /* [n_cuts] their rows, ascending */
+     CvecCastState*  cvec_cast = nullptr;    /* per-engine CAST routing state, or nullptr */
+     int32_t         step = 0;               /* step sequence number (for trace sync under issue_ahead) */
+ };
+diff --git a/core/sched/geometry.cpp b/core/sched/geometry.cpp
+index ff944a96..4556fcd9 100644
+--- a/core/sched/geometry.cpp
++++ b/core/sched/geometry.cpp
+@@ -154,6 +154,20 @@ int chunk_geometry_resolve(const Program& prog, const Config& cfg, ChunkGeometry
+     /* Window checkpoints do not support skipping snapshots inside a prefill span. */
+     g.span = (g.checkpoint_interval > 0 && !g.window_ckpt && cfg.prefill_span > 1)
+            ? cfg.prefill_span : 1;
++    /* Checkpoints inside a lone prefill's chunk (Config::ckpt_inside_cuts, resolved by the engine,
++     * which also says why where it is off). A span already carries several intervals a step and
++     * writes none inside it; a window snapshot keeps its own rule inside its chunk. */
++    /* As many as a chunk of the budget crosses interval boundaries, under the engine's cap (the
++     * plugin's and the core's): past them the chunk ends at the next checkpoint (plan_chunk).
++     * The configuration's count (Config::ckpt_inside_count), which the stage was sized by. */
++    g.inside = (g.checkpoint_interval > 0 && !g.window_ckpt && g.span <= 1)
++             ? cfg.ckpt_inside_count() : 0;
++    if (cfg.ckpt_inside_cuts > 0 && g.inside == 0)
++        RAD_INFO("checkpoint inside: off -- %s; every checkpoint interval splits a prefill chunk",
++                 g.window_ckpt ? "this model's snapshots carry a sliding window, which a snapshot "
++                                 "inside a chunk keeps by its own rule"
++                 : g.checkpoint_interval <= 0 ? "no checkpoint interval applies to this model"
++                 : "a prefill span carries several intervals a step already");
+     g.shared_tok = prefill_shared_tok(cfg);
+ 
+     /* One full quantum must fit in one step; otherwise no chunk ends on a boundary and
+@@ -179,7 +193,7 @@ int chunk_geometry_resolve(const Program& prog, const Config& cfg, ChunkGeometry
+     const bool splits = I0 > 0 && (!g.window_ckpt || g.window_periodic);
+     const int64_t budget_chunk = cfg.max_tok / g.quantum * g.quantum;
+     g.exact = cfg.prefix_exact && cfg.prefix_cache;
+-    if (g.exact && splits && I0 > budget_chunk && I0 % budget_chunk != 0) {
++    if (g.exact && splits && g.inside == 0 && I0 > budget_chunk && I0 % budget_chunk != 0) {
+         g.checkpoint_interval = align_up(I0, budget_chunk);
+         RAD_WARN("--checkpoint-interval %lld resolves to %lld: --prefix-resume exact needs it a "
+                  "multiple of the %lld-token prefill chunk (--max-num-batched-tokens %lld) so "
+@@ -190,7 +204,11 @@ int chunk_geometry_resolve(const Program& prog, const Config& cfg, ChunkGeometry
+     }
+     if (g.exact) {
+         const int64_t I = g.checkpoint_interval;
+-        if (splits && I <= budget_chunk) {
++        if (g.inside > 0) {
++            /* Every interval checkpoint, inside a chunk or at its end, is a resume point. */
++            g.grid = I;
++            g.grid_origin = 0;
++        } else if (splits && I <= budget_chunk) {
+             const int64_t h = g.span > 1 ? std::max<int64_t>(1, std::min(g.span, cfg.max_tok / I))
+                                          : 1;
+             g.grid = h * I;
+@@ -209,22 +227,39 @@ int chunk_geometry_resolve(const Program& prog, const Config& cfg, ChunkGeometry
+      * split at the interval, so their chunk is bounded by the token budget. */
+     const int64_t span_tok = g.checkpoint_interval * g.span;
+     const bool periodic = !g.window_ckpt || g.window_periodic;
+-    const int64_t eff = (g.checkpoint_interval > 0 && periodic && span_tok < cfg.max_tok)
++    const int64_t eff = (g.checkpoint_interval > 0 && periodic && span_tok < cfg.max_tok &&
++                         g.inside == 0)
+                       ? span_tok : cfg.max_tok;
+     RAD_INFO("chunk geometry: quantum %lld (attn block %lld, state chunk %lld), checkpoint "
+              "interval %lld, max_tok %lld -> prefill chunks of at most %lld%s",
+              (long long)g.quantum, (long long)g.attn_block, (long long)g.state_chunk,
+              (long long)g.checkpoint_interval, (long long)cfg.max_tok, (long long)eff,
+-             eff >= cfg.max_tok ? ""
++             g.inside > 0 && g.checkpoint_interval < cfg.max_tok
++                 ? " (alone in its step; the interval's checkpoints are taken inside the chunk)"
++             : eff >= cfg.max_tok ? ""
+              : g.span > 1 ? " (the checkpoint interval times the span, not the budget)"
+                           : " (the checkpoint interval, not the budget)");
+-    if (g.exact)
++    if (g.exact && g.inside > 0)
++        RAD_INFO("prefix resume: exact, resume points every %lld tokens, up to %lld inside a "
++                 "prefill chunk of %lld (--checkpoint-inside on) -- a hit resumes at any of them "
++                 "and a prompt's tail snapshot is taken at the last one below its end, inside its "
++                 "last chunk; a hit inside a cold run's chunk recomputes its tokens in another "
++                 "partition, so it answers bit-identically only where this model's prefill is "
++                 "partition-invariant, which --checkpoint-inside on states for this deployment",
++                 (long long)g.grid, (long long)g.inside, (long long)cfg.max_tok);
++    else if (g.exact)
+         RAD_INFO("prefix resume: exact -- a hit resumes only where an idle server's cold prefill "
+                  "of the same prompt starts a chunk (every %lld tokens%s) and a prompt's tail "
+                  "snapshot is taken where its last chunk starts, so the hit recomputes the cold "
+                  "run's own chunks and answers bit-identically; a turn re-prefills up to one chunk "
+                  "more than --prefix-resume nearest", (long long)g.grid,
+                  g.grid_origin > 0 ? fmt(" from %lld", (long long)g.grid_origin).c_str() : "");
++    else if (g.inside > 0)
++        RAD_INFO("prefix resume: nearest, resume points every %lld tokens, up to %lld inside a "
++                 "prefill chunk of %lld (--checkpoint-inside) -- a prefill alone in its step "
++                 "takes its interval and tail snapshots inside its chunk instead of ending a chunk "
++                 "at each", (long long)g.checkpoint_interval, (long long)g.inside,
++                 (long long)cfg.max_tok);
+     if (cfg.prefill_span > 1) {
+         /* What the span does here, said once: the intervals the budget holds can be fewer than
+          * the flag asks for, and a model without an interval grid spans nothing. */
+@@ -253,4 +288,65 @@ int chunk_geometry_resolve(const Program& prog, const Config& cfg, ChunkGeometry
+     return RAD_OK;
+ }
+ 
++
++std::vector<int64_t> arena_ladder(int64_t lo, int64_t max_tok, int64_t span_rows, bool raised) {
++    int64_t cap = span_rows > 0 ? std::min(span_rows, max_tok) : max_tok;
++    if (raised) cap = std::min(cap, kAutoChunkBase);
++    std::vector<int64_t> want;
++    for (int64_t R = lo; R < cap; R *= 4) want.push_back(R);
++    if (span_rows >= lo && span_rows < max_tok &&
++        std::find(want.begin(), want.end(), span_rows) == want.end()) {
++        want.push_back(span_rows);
++        std::sort(want.begin(), want.end());
++    }
++    return want;
++}
++
++std::string autochunk_skip_reason(const AutoChunkGate& g) {
++    if (g.named_max)       return "--max-num-batched-tokens is named";
++    if (g.max_not_default) return "the chunk was set by other means";
++    if (g.tp)              return "more than one card (tensor parallel)";
++    if (g.deterministic)   return "--deterministic is on";
++    if (g.debug_graph)     return "a debug graph is on";
++    if (g.calib_or_kld)    return "a calibration or KL run";
++    if (g.disk_tier)       return "the weights use the disk tier";
++    if (g.no_host_pool)    return "there is no host pool";
++    if (g.lora)            return "LoRA is loaded";
++    if (g.cvec)            return "a control vector is loaded";
++    if (g.host_backend)    return "the host backend";
++    if (g.span)            return "--prefill-span is set";
++    if (g.kv_resident)     return "--kv-resident streams the KV cache";
++    if (g.placement)       return "the placement is not auto or expert_tiered";
++    if (g.generator)       return "the model generates images or audio";
++    return std::string();
++}
++
++AutoChunkOut autochunk_choose(const AutoChunkIn& in) {
++    AutoChunkOut o;
++    o.tok = in.base_tok;
++    o.staged_bytes = std::max<int64_t>(in.expert_bytes - in.resident_bytes, 0);
++    o.arena_at_tok = in.arena_base;
++    if (o.staged_bytes <= 0 || in.cap_tok <= in.base_tok || in.base_tok <= 0) {
++        o.why = "no routed expert is read from host memory";
++        return o;
++    }
++    const double link_s = (double)o.staged_bytes / kAutoChunkLinkBps;
++    o.wanted_tok = (int64_t)(link_s * kAutoChunkComputeTokS);
++    int64_t n = in.base_tok;
++    while (n < o.wanted_tok && n < in.cap_tok) n = n > in.cap_tok / 2 ? in.cap_tok : n * 2;
++    const int64_t reached = n;
++    /* The arena grows with the chunk; between the two declared sizes it is taken as linear. */
++    const double per_tok = in.cap_tok > in.base_tok
++        ? (double)std::max<int64_t>(in.arena_cap - in.arena_base, 0) / (double)(in.cap_tok - in.base_tok)
++        : 0.0;
++    const int64_t share = in.vram_capacity > 0 ? in.vram_capacity / kAutoChunkArenaShare : INT64_MAX;
++    auto arena_at = [&](int64_t t) { return in.arena_base + (int64_t)(per_tok * (double)(t - in.base_tok)); };
++    while (n > in.base_tok && arena_at(n) > share) n = std::max(in.base_tok, n / 2);
++    o.arena_limited = n < reached;
++    if (in.quantum > 1) n = std::max(in.base_tok, n / in.quantum * in.quantum);
++    o.tok = n;
++    o.arena_at_tok = arena_at(n);
++    return o;
++}
++
+ }  /* namespace rad */
+diff --git a/core/sched/geometry.h b/core/sched/geometry.h
+index 7e0b39d5..648aeec9 100644
+--- a/core/sched/geometry.h
++++ b/core/sched/geometry.h
+@@ -10,6 +10,9 @@
+ #pragma once
+ #include "rad_core.h"
+ 
++#include <string>
++#include <vector>
++
+ namespace rad {
+ 
+ struct ChunkGeometry {
+@@ -73,6 +76,15 @@ struct ChunkGeometry {
+     int64_t grid = 0;
+     int64_t grid_origin = 0;
+ 
++    /* --checkpoint-inside (Config::ckpt_inside_cuts): a prefill alone in its step keeps its
++     * interval checkpoints inside its chunk, up to `inside` of them, instead of a chunk ending at
++     * each, so the chunk can be --max-num-batched-tokens long and still leave a resume point every
++     * interval. 0 where it does not apply (a span, window snapshots, no interval). Under exact the
++     * grid is then the interval itself: every interval checkpoint is a resume point, which is the
++     * cold run's partition only where the model's prefill is partition-invariant (the operator's
++     * --checkpoint-inside on says so). */
++    int64_t inside = 0;
++
+     bool checkpoints() const { return checkpoint_interval > 0; }
+ 
+     /* The deepest grid position at or below `pos`; `pos` itself when not exact. */
+@@ -103,4 +115,61 @@ bool window_snapshots(const Program& prog, const Config& cfg);
+  * constraints contradict each other, which is a kernel-set bug. */
+ int chunk_geometry_resolve(const Program& prog, const Config& cfg, ChunkGeometry* out);
+ 
++/* The step sizes (rows) of the activation arena's smaller levels, smallest first (Engine::probe_arena_levels):
++ * 4x apart from `lo` up to the chunk (`max_tok`), or up to the span's shared budget when there is one,
++ * plus the shared budget itself. Only the full plan, the top, holds the prefill stager's ring; every
++ * level lends it, so a step is staged only if it is larger than the largest level (stager min_rows).
++ * `raised` is a chunk the automatic rule chose above kAutoChunkBase: the levels then stop where the default
++ * chunk's would, so a step the default stages (more than the default's top level) is staged too. */
++std::vector<int64_t> arena_ladder(int64_t lo, int64_t max_tok, int64_t span_rows, bool raised);
++
++/* Why the automatic chunk rule does not apply, as a phrase for one INFO line; empty when it may. */
++struct AutoChunkGate {
++    bool named_max = false;        /* --max-num-batched-tokens given */
++    bool max_not_default = false;  /* max_tok is not the default, though not named */
++    bool tp = false, deterministic = false, debug_graph = false, calib_or_kld = false, disk_tier = false;
++    bool no_host_pool = false, lora = false, cvec = false, host_backend = false, span = false;
++    bool kv_resident = false, placement = false, generator = false;
++};
++std::string autochunk_skip_reason(const AutoChunkGate& g);
++
++/* ---- the prefill chunk chosen from the machine (Engine::auto_chunk) ----------------------------
++ *
++ * Where routed experts are read from host memory, a prefill chunk stages every non-resident expert
++ * of a layer once whatever its length, so the link bills the chunk a fixed time and a longer chunk
++ * spreads it over more tokens. The chunk is raised until the link no longer outlasts the compute,
++ * under a cap and a share of the card for the activation arena. Constants are named here so the
++ * one place states them. */
++constexpr int64_t kAutoChunkBase       = 2048;            /* Config::max_tok's default */
++constexpr int64_t kAutoChunkCap        = 8192;            /* the largest chunk the rule picks */
++constexpr double  kAutoChunkLinkBps    = 12.0e9;          /* host-to-card rate assumed (PCIe 3 x16, measured 12.3) */
++constexpr double  kAutoChunkComputeTokS = 4000.0;         /* prefill rate assumed when compute-bound (inferred) */
++constexpr int64_t kAutoChunkArenaShare = 8;               /* the arena may take 1/N of the card */
++
++struct AutoChunkIn {
++    int64_t base_tok       = kAutoChunkBase;
++    int64_t cap_tok        = kAutoChunkCap;
++    int64_t quantum        = 1;     /* chunk geometry's quantum, 1 when not known */
++    int64_t expert_bytes   = 0;     /* the rank's expert plane */
++    int64_t resident_bytes = 0;     /* of it, what the card holds (the rest is read from host memory) */
++    int64_t arena_base     = 0;     /* arena bytes declared at base_tok */
++    int64_t arena_cap      = 0;     /* arena bytes declared at cap_tok */
++    int64_t vram_capacity  = 0;
++};
++
++struct AutoChunkOut {
++    int64_t tok = 0;                /* the chunk to serve; base_tok when nothing is raised */
++    int64_t staged_bytes = 0;       /* experts read from host memory a chunk */
++    int64_t wanted_tok = 0;         /* the chunk at which compute is taken to cover the link */
++    int64_t arena_at_tok = 0;       /* the arena at `tok`, interpolated */
++    bool    arena_limited = false;  /* the arena share, not the cap or the need, set `tok` */
++    std::string why;
++};
++
++/* The rule: nothing off the card, or too little to matter, keeps base_tok. Otherwise the smallest
++ * base_tok * 2^k whose compute time (tokens / kAutoChunkComputeTokS) covers the staging time
++ * (staged bytes / kAutoChunkLinkBps), up to cap_tok, then stepped down while the interpolated arena
++ * is over 1/kAutoChunkArenaShare of the card, rounded down to the quantum, never below base_tok. */
++AutoChunkOut autochunk_choose(const AutoChunkIn& in);
++
+ }  /* namespace rad */
+diff --git a/core/sched/scheduler.cpp b/core/sched/scheduler.cpp
+index 568a3c28..ddf4c455 100644
+--- a/core/sched/scheduler.cpp
++++ b/core/sched/scheduler.cpp
+@@ -1208,20 +1208,65 @@ void Scheduler::close_request(SchedReq& s, ReqState st, const char* reason, bool
+ 
+ /* Reserve a checkpoint slot for the state at `pos`, written after the entry's row `tok`. A
+  * refusal leaves the entry without one. */
+-void Scheduler::reserve_ckpt(StepEntry& e, const Request& r, int64_t pos, int32_t tok) {
++int32_t Scheduler::reserve_ckpt_slot(const Request& r, int64_t pos) {
+     int32_t cs = -1;
+     /* R-SWA: a sequence with a runtime window is never checkpointed. The window is runtime data
+      * (the prompt's own length), so a slot would describe a window the sequence does not have, and
+      * the ring is not the [lo, pos) block list a restore seeds. The prefix cache can never reuse
+      * it either, so the copy would be dead weight. */
+-    if (kv_->has_runtime_window(r.id)) return;
+-    if (pc_->reserve_checkpoint(r, pos, &cs) < 0 || cs < 0) return;
+-    e.ckpt_tok = tok;
+-    e.ckpt_slot = cs;
++    if (kv_->has_runtime_window(r.id)) return -1;
++    if (pc_->reserve_checkpoint(r, pos, &cs) < 0 || cs < 0) return -1;
+     ++m_.checkpoints_written;
+     if (r.history_end > 0 && pos == r.history_end / geo_.quantum * geo_.quantum)
+         RAD_DEBUG("request %llu: a snapshot at %lld, where its chat history ends (%lld)",
+                   (unsigned long long)r.id, (long long)pos, (long long)r.history_end);
++    return cs;
++}
++
++void Scheduler::reserve_ckpt(StepEntry& e, const Request& r, int64_t pos, int32_t tok) {
++    const int32_t cs = reserve_ckpt_slot(r, pos);
++    if (cs < 0) return;
++    e.ckpt_tok = tok;
++    e.ckpt_slot = cs;
++}
++
++void Scheduler::reserve_ckpts(StepEntry& e, const Request& r, int64_t pos,
++                              const InsideCkpts& more) {
++    e.n_ckpt_more = 0;
++    for (int i = 0; i < more.n && i < kMaxStepCkpts; ++i) {
++        const int32_t cs = reserve_ckpt_slot(r, more.pos[i]);
++        if (cs < 0) continue;
++        e.ckpt_more_tok[e.n_ckpt_more] = (int32_t)(more.pos[i] - r.n_computed - 1);
++        e.ckpt_more_slot[e.n_ckpt_more] = cs;
++        ++e.n_ckpt_more;
++    }
++    if (pos > 0) reserve_ckpt(e, r, pos, (int32_t)(pos - r.n_computed - 1));
++}
++
++void Scheduler::drop_inside_ckpts_unless_lone() {
++    const bool lone = plan_.e.size() == 1 && plan_.e[0].is_prefill && plan_.draft_pass == 0;
++    if (lone) return;
++    bool dropped = false;
++    for (StepEntry& e : plan_.e) {
++        const Request* r = e.req;
++        for (int32_t i = 0; i < e.n_ckpt_more; ++i)
++            if (r && pc_) pc_->abort_checkpoint(*r, (int64_t)e.ctx_len + e.ckpt_more_tok[i] + 1);
++        dropped = dropped || e.n_ckpt_more > 0;
++        e.n_ckpt_more = 0;
++        /* The deepest one too, where it lies inside the chunk: a window snapshot inside a chunk
++         * needs no cut and stays. */
++        if (e.ckpt_slot >= 0 && e.ckpt_tok >= 0 && e.ckpt_tok + 1 < e.n_tokens &&
++            !geo_.window_ckpt) {
++            if (r && pc_) pc_->abort_checkpoint(*r, (int64_t)e.ctx_len + e.ckpt_tok + 1);
++            e.ckpt_slot = -1;
++            e.ckpt_tok = -1;
++            dropped = true;
++        }
++    }
++    if (dropped && inside_dropped_++ == 0)
++        RAD_WARN("step %d: checkpoints inside a prefill chunk were planned in a step that is not "
++                 "one prefill alone, so the plugin would not take them; dropped, not saved "
++                 "(warned once; %zu entries in the step)", step_, plan_.e.size());
+ }
+ 
+ int Scheduler::fail_prefilling(const char* why) {
+@@ -1705,7 +1750,13 @@ int64_t Scheduler::chunk_end(const Request& r, int64_t n_target) const {
+  * so a chunk clamped to it is already aligned; in the other order a chunk past the checkpoint
+  * would be rounded down and miss the boundary. */
+ int64_t Scheduler::plan_chunk(int64_t n_computed, int64_t n_target, int64_t budget,
+-                              int64_t* checkpoint_pos, int64_t keep_at, const Request* r) const {
++                              int64_t* checkpoint_pos, int64_t keep_at, const Request* r,
++                              InsideCkpts* more) const {
++    if (more) more->n = 0;
++    /* A prefill alone in its step whose checkpoints may lie inside its chunk: its own rule. */
++    if (inside_cuts_ > 0 && inside_now_ && geo_.inside > 0 && geo_.checkpoints() &&
++        !geo_.window_ckpt)
++        return plan_inside(n_computed, n_target, budget, checkpoint_pos, keep_at, r, more);
+     if (checkpoint_pos) *checkpoint_pos = -1;
+     int64_t remaining = n_target - n_computed;
+     if (remaining <= 0 || budget <= 0) return 0;
+@@ -1900,6 +1951,17 @@ int64_t Scheduler::plan_chunk(int64_t n_computed, int64_t n_target, int64_t budg
+     return want;
+ }
+ 
++/* The run read both ways that a chunk of `r` ending at `end` would cut, or null. */
++static const mm::RopeLayout::Run* bidi_run_at(const Program* prog, const Request& r, int64_t end,
++                                              int64_t n_target) {
++    if (!prog || !prog->encoder.bidirectional || !r.media || end >= n_target) return nullptr;
++    const mm::PromptMedia& pm = *r.media;
++    const mm::RopeLayout::Run* run = pm.rope.run_at(end);
++    if (!run || run->tok == end || pm.items[(size_t)run->item].item->kind == mm::Kind::Audio)
++        return nullptr;
++    return run;
++}
++
+ /* A chunk that ended inside a run read both ways would give the run's rows of this chunk keys the
+  * next chunk writes. So it ends before the run, on a quantum (and before every run that lands in,
+  * as a video's frames do); a chunk that starts at or inside the run (nothing fits before it) runs
+@@ -1909,16 +1971,9 @@ int64_t Scheduler::plan_chunk(int64_t n_computed, int64_t n_target, int64_t budg
+ int64_t Scheduler::bidi_fit(const Request& r, int64_t n_computed, int64_t n_target, int64_t want,
+                             int64_t budget) const {
+     if (!prog_ || !prog_->encoder.bidirectional || !r.media || want <= 0) return want;
+-    const mm::PromptMedia& pm = *r.media;
+     const int64_t Q = std::max<int64_t>(geo_.quantum, 1);
+     /* The run read both ways that a chunk ending at `end` would cut, or null. */
+-    auto cut = [&](int64_t end) -> const mm::RopeLayout::Run* {
+-        if (end >= n_target) return nullptr;
+-        const mm::RopeLayout::Run* run = pm.rope.run_at(end);
+-        if (!run || run->tok == end || pm.items[(size_t)run->item].item->kind == mm::Kind::Audio)
+-            return nullptr;
+-        return run;
+-    };
++    auto cut = [&](int64_t end) { return bidi_run_at(prog_, r, end, n_target); };
+     int64_t end = n_computed + want;
+     for (const mm::RopeLayout::Run* run = cut(end); run; run = cut(end)) {
+         const int64_t before = (int64_t)run->tok / Q * Q;
+@@ -1932,6 +1987,99 @@ int64_t Scheduler::bidi_fit(const Request& r, int64_t n_computed, int64_t n_targ
+     return end - n_computed > cfg_.max_tok ? want : 0;
+ }
+ 
++bool Scheduler::bidi_cuts_run(const Request& r, int64_t end, int64_t n_target) const {
++    return bidi_run_at(prog_, r, end, n_target) != nullptr;
++}
++
++/* plan_chunk for a prefill alone in its step that takes its checkpoints inside its chunk
++ * (--checkpoint-inside: set_inside_cuts, inside_now_). The chunk is the budget's, not cut at the
++ * checkpoint interval; the checkpoints the interval and the tail rules place in it are taken
++ * inside it (StepEntry::ckpt_more and its deepest at *checkpoint_pos, which may be its end), each
++ * a snapshot the plugin takes between two pieces of its recurrence (rad_ckpt_snap_at). Where
++ * they are:
++ *
++ * - every interval boundary the chunk crosses or ends on, as a chunk split there would write;
++ *   under a chat prompt only up to where its history ends (as nearest's rule below);
++ * - under exact, nothing else from the interval rules: the grid is the interval
++ *   (ChunkGeometry::inside) and the prompt's tail snapshot, the grid point below its end, is one
++ *   of the boundaries;
++ * - under nearest, the prompt's tail snapshot at its last quantum boundary, or a chat prompt's at
++ *   its history's end, by the in-step rule (tail_checkpoint's in_step): it costs a copy, no step;
++ * - the request's own checkpoint (Request::checkpoint_at), on its quantum.
++ *
++ * A chunk with more checkpoints inside it than the stage holds (inside_cuts_) ends at the next
++ * one, which is then its end's. A point inside a run read both ways is not taken (a chunk could
++ * not end there either, bidi_fit), and the chunk itself ends as bidi_fit has it. */
++int64_t Scheduler::plan_inside(int64_t n_computed, int64_t n_target, int64_t budget,
++                               int64_t* checkpoint_pos, int64_t keep_at, const Request* r,
++                               InsideCkpts* more) const {
++    if (checkpoint_pos) *checkpoint_pos = -1;
++    if (more) more->n = 0;
++    const int64_t remaining = n_target - n_computed;
++    if (remaining <= 0 || budget <= 0) return 0;
++    const int64_t I = geo_.checkpoint_interval, Q = geo_.quantum;
++    int64_t want = std::min(remaining, budget);
++    /* A non-final chunk ends on a quantum from the sequence origin (plan_chunk). */
++    if (want < remaining) {
++        const int64_t aligned = (n_computed + want) / Q * Q;
++        if (aligned <= n_computed) return 0;
++        want = aligned - n_computed;
++    }
++    if (r) {
++        want = bidi_fit(*r, n_computed, n_target, want, budget);
++        if (want <= 0) return 0;
++    }
++    int64_t end = n_computed + want;
++
++    /* The candidates, ascending: interval boundaries (at most one more than the stage holds is
++     * ever wanted) merged with the tail's, the history's and the request's own point. */
++    const bool chat = r && r->history_end > 0 && r->output.empty() && cfg_.prefix_cache &&
++                      cfg_.prefill_tail_snapshot;
++    const int64_t upto = chat ? std::min<int64_t>(end, r->history_end) : end;
++    int64_t pts[kMaxStepCkpts + 4];
++    int n = 0;
++    for (int64_t p = (n_computed / I + 1) * I; p <= upto && n <= inside_cuts_; p += I)
++        pts[n++] = p;
++    int64_t extra[3] = { -1, -1, -1 };
++    if (!geo_.exact && chat)
++        extra[0] = tail_checkpoint(r->history_end, true);
++    else if (!geo_.exact && cfg_.prefill_tail_snapshot)
++        extra[0] = tail_checkpoint(n_target, true);
++    extra[1] = keep_at / Q * Q;
++    for (const int64_t x : extra) {
++        if (x <= n_computed || x > end || x > n_target) continue;
++        int at = n;
++        while (at > 0 && pts[at - 1] > x) --at;
++        if (at > 0 && pts[at - 1] == x) continue;
++        for (int j = n; j > at; --j) pts[j] = pts[j - 1];
++        pts[at] = x;
++        ++n;
++    }
++    /* Drop a point inside a run read both ways; keep the first inside_cuts_ + 1. */
++    int kept = 0;
++    for (int i = 0; i < n; ++i) {
++        if (r && pts[i] < end && bidi_cuts_run(*r, pts[i], n_target)) continue;
++        pts[kept++] = pts[i];
++    }
++    n = kept;
++    int inside = 0;
++    for (int i = 0; i < n; ++i) inside += pts[i] < end;
++    if (inside > inside_cuts_) {
++        /* The chunk ends at the first point past what the stage holds, a quantum boundary inside
++         * no run read both ways (above), so the rules above still hold for it. */
++        n = (int)inside_cuts_ + 1;
++        end = pts[n - 1];
++        want = end - n_computed;
++    }
++    if (n == 0) return want;
++    if (checkpoint_pos) *checkpoint_pos = pts[n - 1];
++    if (more) {
++        more->n = n - 1;
++        for (int i = 0; i + 1 < n; ++i) more->pos[i] = pts[i];
++    }
++    return want;
++}
++
+ /* The tail checkpoint of a `target`-token prompt, or -1. Under --prefix-resume exact, where its
+  * last chunk starts (below). Under nearest, its last quantum boundary, only past the first
+  * interval (a shorter prompt is cheap to redo) and only where it gains at least a quarter
+@@ -2500,6 +2648,7 @@ int Scheduler::admit_one(SchedReq& s, int64_t budget, int64_t reserve,
+ 
+     int64_t target = s.seq_len();
+     int64_t ckpt = -1;
++    InsideCkpts more;
+     int64_t want;
+     if (r.embed) {
+         /* The whole input or nothing this step (Request::embed): the next step starts with a
+@@ -2516,11 +2665,11 @@ int Scheduler::admit_one(SchedReq& s, int64_t budget, int64_t reserve,
+         const int64_t cap = busy_cap(r.n_computed, target, budget, reserve, !plan_.e.empty(),
+                                      false, mixed_target_shares, 0);
+         const int64_t end = chunk_end(r, target);
+-        want = plan_chunk(r.n_computed, end, cap, &ckpt, r.checkpoint_at, &r);
++        want = plan_chunk(r.n_computed, end, cap, &ckpt, r.checkpoint_at, &r, &more);
+         /* A run read both ways (bidi_fit) the share cannot hold takes the step instead. */
+         if (want <= 0 && cap < budget && prog_->encoder.bidirectional &&
+             (!mixed_target_active_ || r.media))
+-            want = plan_chunk(r.n_computed, end, budget, &ckpt, r.checkpoint_at, &r);
++            want = plan_chunk(r.n_computed, end, budget, &ckpt, r.checkpoint_at, &r, &more);
+         else if (cap < budget && want > 0)
+             admit_full_ = plan_chunk(r.n_computed, end, budget, nullptr, r.checkpoint_at, &r);
+     }
+@@ -2589,6 +2738,7 @@ int Scheduler::admit_one(SchedReq& s, int64_t budget, int64_t reserve,
+     server::sink_prompt_progress(r.sink, r.n_computed, (int32_t)r.prompt.size(), r.n_cached);
+     s.sched_tokens = (int32_t)want;
+     s.pending_ckpt = ckpt;
++    s.pending_more = more;
+     ++m_.admitted;
+     return RAD_OK;
+ }
+@@ -2954,6 +3104,19 @@ const RadBatch* Scheduler::step(int* status) {
+         span_now_ = lone;
+         if (!lone) budget = geo_.shared_tok;
+     }
++    /* Checkpoints inside a chunk (set_inside_cuts) are for a prefill alone in its step, the one
++     * shape the batch hands the plugin cuts for (BatchBuilder::build): one running request and no
++     * admission possible, or nothing running and one request to admit. Nothing else changes: the
++     * step is planned as without them, and a step with more in it splits its chunks at the
++     * interval as before. */
++    inside_now_ = true;
++    struct InsideReset { bool& f; ~InsideReset() { f = true; } } inside_reset{inside_now_};
++    if (inside_cuts_ > 0) {
++        const bool admit_possible = !waiting_.empty() && !free_cards_.empty() &&
++                                    (int64_t)running_.size() < admit_cap;
++        inside_now_ = (running_.size() == 1 && !admit_possible) ||
++                      (running_.empty() && waiting_.size() == 1);
++    }
+ 
+     /* A mixed step takes drafts like any other: the linear blocks run the recurrent path over its
+      * decode rows and the chunked path over its prefill rows, so a verifying row rolls back as in
+@@ -3030,6 +3193,7 @@ const RadBatch* Scheduler::step(int* status) {
+         }
+ 
+         int64_t ckpt = -1;
++        InsideCkpts more;
+         int64_t want;
+         if (prefill && hold_prefill) { ++held_prefill_; ++i; continue; }
+         if (prefill) {
+@@ -3039,11 +3203,11 @@ const RadBatch* Scheduler::step(int* status) {
+             const int64_t cap = busy_cap(r.n_computed, target, budget, reserve, !plan_.e.empty(),
+                                          /*rows_only=*/shares == 0, mixed_target_shares, behind_dec);
+             const int64_t end = chunk_end(r, target);
+-            want = plan_chunk(r.n_computed, end, cap, &ckpt, r.checkpoint_at, &r);
++            want = plan_chunk(r.n_computed, end, cap, &ckpt, r.checkpoint_at, &r, &more);
+             /* A run read both ways (bidi_fit) the share cannot hold takes the step instead. */
+             if (want <= 0 && cap < budget && prog_->encoder.bidirectional &&
+                 (!mixed_target_active_ || r.media))
+-                want = plan_chunk(r.n_computed, end, budget, &ckpt, r.checkpoint_at, &r);
++                want = plan_chunk(r.n_computed, end, budget, &ckpt, r.checkpoint_at, &r, &more);
+             else if (cap < budget && want > 0 && capped_at < 0) {
+                 const int64_t full = plan_chunk(r.n_computed, end, budget, nullptr,
+                                                 r.checkpoint_at, &r);
+@@ -3256,7 +3420,7 @@ const RadBatch* Scheduler::step(int* status) {
+         s.ckpt_src = -1;
+         /* The checkpoint is the state after the chunk's token at `ckpt`: its last, where the split
+          * put the interval boundary there, or inside it for a window snapshot (plan_chunk). */
+-        if (ckpt > 0) reserve_ckpt(e, r, ckpt, (int32_t)(ckpt - r.n_computed - 1));
++        reserve_ckpts(e, r, ckpt, more);
+         s.entry = (int32_t)plan_.e.size();
+         s.sched_tokens = (int32_t)want;
+         plan_.e.push_back(e);
+@@ -3427,8 +3591,7 @@ const RadBatch* Scheduler::step(int* status) {
+              * restoring again on a later chunk would rewind the recurrence to the hit. */
+             e.ckpt_restore = s.ckpt_src;
+             s.ckpt_src = -1;
+-            if (s.pending_ckpt > 0)
+-                reserve_ckpt(e, r, s.pending_ckpt, (int32_t)(s.pending_ckpt - r.n_computed - 1));
++            reserve_ckpts(e, r, s.pending_ckpt, s.pending_more);
+             s.entry = (int32_t)plan_.e.size();
+             plan_.e.push_back(e);
+             plan_.n_tok += s.sched_tokens;
+@@ -3470,13 +3633,15 @@ const RadBatch* Scheduler::step(int* status) {
+             limit = std::min(limit, std::max(had, left));
+         }
+         int64_t ckpt = -1;
+-        const int64_t grown = e.ckpt_slot < 0 && limit > had
+-            ? plan_chunk(r.n_computed, chunk_end(r, s.seq_len()), limit, &ckpt, r.checkpoint_at, &r)
++        InsideCkpts more;
++        const int64_t grown = e.ckpt_slot < 0 && e.n_ckpt_more == 0 && limit > had
++            ? plan_chunk(r.n_computed, chunk_end(r, s.seq_len()), limit, &ckpt, r.checkpoint_at,
++                         &r, &more)
+             : had;
+         if (grown > had && kv_->ensure_from(r.id, r.n_computed + grown, r.n_computed) >= 0) {
+             e.n_tokens = (int32_t)grown;
+             e.produces_token = (r.n_computed + grown >= s.seq_len());
+-            if (ckpt > 0) reserve_ckpt(e, r, ckpt, (int32_t)(ckpt - r.n_computed - 1));
++            reserve_ckpts(e, r, ckpt, more);
+             s.sched_tokens = (int32_t)grown;
+             plan_.n_tok += grown - had;
+             if (mixed_target_active_) mixed_target_prefill_planned_ += grown - had;
+@@ -3541,6 +3706,12 @@ const RadBatch* Scheduler::step(int* status) {
+             k += e.n_tokens;
+         }
+     }
++    /* Checkpoints inside a chunk are cut only in a step of one prefill (BatchBuilder::build); the
++     * decision above makes every step that plans them one, so this only guards that rule. A step
++     * that is not loses them (their reservations given back) rather than saving a stage the step
++     * never wrote. */
++    if (inside_cuts_ > 0) drop_inside_ckpts_unless_lone();
++
+     /* Every snapshot this step restores from must still be in the store. The prefix cache keeps a
+      * handed-out snapshot's slot until the next step begins (PrefixCache::begin_step), so this
+      * should always hold; it is checked because restoring from a released slot reads another
+@@ -3573,11 +3744,12 @@ const RadBatch* Scheduler::step(int* status) {
+         for (StepEntry& e : plan_.e) {
+             SchedReq& s = *reqs_[(size_t)e.slot];
+             s.entry = -1;
+-            if (e.ckpt_slot >= 0 && e.ckpt_tok >= 0 && s.req) {
+-                const int64_t cpos = (int64_t)e.ctx_len + e.ckpt_tok + 1;
+-                (void)take_ckpt_skip(e.seq, cpos);
+-                if (pc_) pc_->abort_checkpoint(*s.req, cpos);
+-            }
++            if (s.req)
++                for_each_ckpt(e, [&](int32_t tok, int32_t) {
++                    const int64_t cpos = (int64_t)e.ctx_len + tok + 1;
++                    (void)take_ckpt_skip(e.seq, cpos);
++                    if (pc_) pc_->abort_checkpoint(*s.req, cpos);
++                });
+             if (!lost_restore && fault.status < 0 && fault.seq != 0 &&
+                 e.seq == fault.seq && s.req) {
+                 close_request(s, ReqState::Failed, "batch_build_failed",
+@@ -4069,11 +4241,11 @@ int Scheduler::commit(StepResult& res) {
+             s.entry = -1;
+             /* A mark for this step's checkpoint is retired with the entry, not counted: nothing
+              * was committed to suppress. Retire any uncommitted reservation so its slot is freed. */
+-            if (e.ckpt_slot >= 0 && e.ckpt_tok >= 0) {
+-                const int64_t cpos = (int64_t)e.ctx_len + e.ckpt_tok + 1;
++            for_each_ckpt(e, [&](int32_t tok, int32_t) {
++                const int64_t cpos = (int64_t)e.ctx_len + tok + 1;
+                 (void)take_ckpt_skip(e.seq, cpos);
+                 if (pc_) pc_->abort_checkpoint(r, cpos);
+-            }
++            });
+             /* Unless the drafter's snapshot still names it, the next step carries it, or an
+              * async P2P export is still reading its KV blocks: the sweep below, or that step's
+              * commit / finish_export, releases it once nothing does. */
+@@ -4100,16 +4272,18 @@ int Scheduler::commit(StepResult& res) {
+          * (which happens at planning), so a lookup in between cannot adopt a slot still holding
+          * the previous tenant's state. A later restore is enqueued on the same stream behind this
+          * save, so issuing the copy is enough. */
+-        if (e.ckpt_slot >= 0 && e.ckpt_tok >= 0 && pc_) {
+-            const int64_t cpos = (int64_t)e.ctx_len + e.ckpt_tok + 1;
+-            /* Counted here, when a commit is actually suppressed; retire any uncommitted slot. */
+-            if (take_ckpt_skip(r.id, cpos)) {
+-                ++m_.draft_window_stale_ckpts;
+-                pc_->abort_checkpoint(r, cpos);
+-            } else {
+-                pc_->commit_checkpoint(r, cpos);
+-            }
+-        }
++        if (pc_)
++            for_each_ckpt(e, [&](int32_t tok, int32_t) {
++                const int64_t cpos = (int64_t)e.ctx_len + tok + 1;
++                /* Counted here, when a commit is actually suppressed; retire any uncommitted
++                 * slot. */
++                if (take_ckpt_skip(r.id, cpos)) {
++                    ++m_.draft_window_stale_ckpts;
++                    pc_->abort_checkpoint(r, cpos);
++                } else {
++                    pc_->commit_checkpoint(r, cpos);
++                }
++            });
+ 
+         if (e.is_prefill) {
+             r.n_computed += e.n_tokens;
+diff --git a/core/sched/scheduler.h b/core/sched/scheduler.h
+index 9344d236..c3b48811 100644
+--- a/core/sched/scheduler.h
++++ b/core/sched/scheduler.h
+@@ -20,6 +20,7 @@
+ #include "suffix.h"
+ #include "diag/diagnose.h"
+ 
++#include <algorithm>
+ #include <atomic>
+ #include <chrono>
+ #include <condition_variable>
+@@ -138,6 +139,8 @@ struct SchedReq {
+      * client's tokens into a re-admitted slot. */
+     bool     reap_pending = false;
+     int64_t  pending_ckpt = -1;  /* absolute position this step's chunk checkpoints at */
++    /* And the ones before it inside the chunk (--checkpoint-inside), ascending. */
++    InsideCkpts pending_more{};
+ 
+     /* The checkpoint the linear state is seeded from on admission, handed to the sequence's first
+      * entry as StepEntry::ckpt_restore. Never held across a step: nothing pins a checkpoint slot,
+@@ -657,7 +660,7 @@ public:
+      * where its chat history ends (Request::history_end). */
+     int64_t plan_chunk(int64_t n_computed, int64_t n_target, int64_t budget,
+                        int64_t* checkpoint_pos, int64_t keep_at = 0,
+-                       const Request* r = nullptr) const;
++                       const Request* r = nullptr, InsideCkpts* more = nullptr) const;
+     /* Visible for tests: `want` tokens of `r` from `n_computed` cut so the chunk ends inside no run
+      * the language model reads both ways (RadEncoderDecl::bidirectional): before the run on a
+      * quantum, or at its end when the chunk starts in it and `budget` holds that, else 0. A run
+@@ -678,7 +681,20 @@ public:
+     /* Whether a checkpoint may lie inside a chunk (RadBatch::ckpt_cut): the plugin snapshots
+      * inside the step (RadArchProbe::ckpt_snap_ok) and the engine holds a stage for it. Set once
+      * by the engine after init; false keeps every checkpoint at a chunk's end. */
+-    void    set_ckpt_inside(bool on) { ckpt_inside_ = on; builder_.set_ckpt_cut(on); }
++    void    set_ckpt_inside(bool on) {
++        ckpt_inside_ = on;
++        builder_.set_ckpt_cut(ckpt_inside_ || inside_cuts_ > 0);
++    }
++    /* How many checkpoints a prefill alone in its step may carry inside its chunk
++     * (--checkpoint-inside, ChunkGeometry::inside), each one the stage holds a snapshot for. Set
++     * once by the engine after init; 0 (the default) splits a chunk at every interval as before.
++     * Under exact the geometry's grid is then the interval, which a chunk split at every interval
++     * also starts on, so 0 here keeps every resume exact. */
++    void    set_inside_cuts(int64_t k) {
++        inside_cuts_ = std::clamp<int64_t>(k, 0, kMaxStepCkpts);
++        builder_.set_ckpt_cut(ckpt_inside_ || inside_cuts_ > 0);
++    }
++    int64_t inside_cuts() const { return inside_cuts_; }
+     void    set_cvec_cast(CvecCastState* st) { builder_.set_cvec_cast(st); }
+     /* Whether the step just planned leaves a prompt with at least the stager's smallest pass still
+      * to prefill, so the next step most likely carries a chunk the stager arms for. */
+@@ -717,6 +733,15 @@ private:
+     int64_t       span_min_ = 0;
+     /* set_ckpt_inside */
+     bool          ckpt_inside_ = false;
++    /* set_inside_cuts */
++    int64_t       inside_cuts_ = 0;
++    /* Whether this step's prefill is alone in its step and may take its checkpoints inside its
++     * chunk (set_inside_cuts): set by step() for the step it plans and read by plan_chunk. True
++     * outside a step, so plan_chunk called directly answers for a lone prefill. */
++    bool          inside_now_ = true;
++    /* Steps whose checkpoints inside a chunk were dropped because the step was not one prefill
++     * alone after all (step()); warned once. */
++    int64_t       inside_dropped_ = 0;
+     /* Set by admit_one when it held the admitted chunk back: what it would have taken. */
+     int64_t       admit_full_ = 0;
+     bool          admit_next_step_ = false;   /* admit_one's refusal is a wait for the next step */
+@@ -1123,6 +1148,22 @@ private:
+     void close_request(SchedReq& s, ReqState st, const char* reason, bool defer_free = false,
+                        bool publish = true, int status = RAD_OK, const char* why = nullptr);
+     void reserve_ckpt(StepEntry& e, const Request& r, int64_t pos, int32_t tok);
++    /* reserve_ckpt for a chunk's checkpoints inside it (`more`, StepEntry::ckpt_more) and then
++     * its deepest at `pos` (-1 for none). A refused one is not taken: the plugin is handed one cut
++     * fewer. */
++    void reserve_ckpts(StepEntry& e, const Request& r, int64_t pos, const InsideCkpts& more);
++    /* Gives back the checkpoints inside a chunk a step that is not one prefill alone planned
++     * (step()); warns once. */
++    void drop_inside_ckpts_unless_lone();
++    /* A checkpoint slot for the state at `pos`, or -1 where none is taken (R-SWA, a refusal). */
++    int32_t reserve_ckpt_slot(const Request& r, int64_t pos);
++    /* plan_chunk for a prefill alone in its step whose checkpoints may lie inside its chunk
++     * (set_inside_cuts): see the definition. */
++    int64_t plan_inside(int64_t n_computed, int64_t n_target, int64_t budget,
++                        int64_t* checkpoint_pos, int64_t keep_at, const Request* r,
++                        InsideCkpts* more) const;
++    /* Whether a chunk ending at `end` would end inside a run `r` reads both ways (bidi_fit). */
++    bool bidi_cuts_run(const Request& r, int64_t end, int64_t n_target) const;
+     /* What reap() does once nothing points at the slot: give the blocks back, forget the id,
+      * destroy the Request and return the slot. Called by reap() directly, or by the sweep in
+      * commit() for a request whose reap arrived while something still pointed at it. */
+diff --git a/tests/arch_fakes.h b/tests/arch_fakes.h
+index f70b383e..6cc601bf 100644
+--- a/tests/arch_fakes.h
++++ b/tests/arch_fakes.h
+@@ -178,6 +178,7 @@ struct SnapRec {
+     size_t at;      /* issues before the call */
+     int    group;
+     int    layer;
++    int    k = 0;   /* the checkpoint inside the step it is for (rad_ckpt_snap_at) */
+ };
+ struct StageRec {
+     size_t issue = 0;   /* the issue count when the stage copy was issued */
+@@ -663,7 +664,23 @@ extern "C" int rad_lane_join(RadCtx* c, int from, int to) {
+  * so a test can find the snapshot between the recurrence's two pieces. */
+ extern "C" int rad_ckpt_snap(RadCtx* c, rad_kvgroup g, int layer) {
+     if (!c) return RAD_E_INVAL;
+-    c->snaps.push_back(SnapRec{ c->issues.size(), (int)g, layer });
++    c->snaps.push_back(SnapRec{ c->issues.size(), (int)g, layer, 0 });
++    return RAD_OK;
++}
++/* Several checkpoints inside the step: the rows are read off RadBatch::ckpt_cu, which a test fills
++ * as the core does ({0, c_1, ..., c_n, n_tok}, host memory here). */
++extern "C" int rad_ckpt_cuts(RadCtx* c, const int32_t** rows) {
++    if (rows) *rows = nullptr;
++    if (!c || !c->batch || c->batch->ckpt_cut <= 0 || !c->batch->ckpt_cu) return 0;
++    const RadBatch* b = c->batch;
++    int n = 0;
++    while (b->ckpt_cu[n + 1] < b->n_tok) ++n;
++    if (rows) *rows = b->ckpt_cu + 1;
++    return n;
++}
++extern "C" int rad_ckpt_snap_at(RadCtx* c, rad_kvgroup g, int layer, int k) {
++    if (!c) return RAD_E_INVAL;
++    c->snaps.push_back(SnapRec{ c->issues.size(), (int)g, layer, k });
+     return RAD_OK;
+ }
+ /* No pool binding here, so a layer is at the index it names: the arch test uses layer 0 where it
+diff --git a/tests/config_test.cpp b/tests/config_test.cpp
+index 9affc10e..71779a4a 100644
+--- a/tests/config_test.cpp
++++ b/tests/config_test.cpp
+@@ -706,6 +706,7 @@ const std::map<std::string, std::vector<std::string>>& legal_values() {
+         { "--handoff-mixed-quant", {} },
+         { "--prefill-model", { "pre" } },
+         { "--placement", { "all_vram" } }, { "--checkpoint-interval", { "256" } },
++        { "--checkpoint-inside", { "on" } },
+         { "--prefill-span", { "2" } },
+         { "--prefill-span-pass", { "step", "--prefill-span", "2" } },
+         { "--prefill-tail-snapshot", { "off" } },
+@@ -1586,6 +1587,60 @@ TEST(prefix_resume_is_exact_unless_nearest_is_asked_for) {
+     CHECK_EQ(parse({ "--prefix-resume", "deepest" }, &c), RAD_E_INVAL);
+ }
+ 
++/* --checkpoint-inside is auto by default (the engine resolves it against the plugin and
++ * --prefix-resume); on and off are taken, any other word refused, and the report shows which. */
++TEST(checkpoint_inside_is_auto_on_or_off) {
++    auto row = [](const Config& c) {
++        for (const diag::ConfigRow& r : diag::config_rows(c))
++            if (r.flag == "--checkpoint-inside") return r;
++        return diag::ConfigRow{};
++    };
++    Config d;
++    CHECK_EQ(parse({}, &d), RAD_OK);
++    CHECK_EQ(d.checkpoint_inside, -1);
++    CHECK_EQ(d.ckpt_inside_cuts, 0ll);
++    CHECK_EQ(row(d).value, std::string("auto"));
++    CHECK_EQ(row(d).source, std::string("default"));
++    for (const auto& [arg, want] : std::vector<std::pair<const char*, int>>{
++             { "on", 1 }, { "off", 0 }, { "auto", -1 } }) {
++        Config c;
++        CHECK_EQ(parse({ "--checkpoint-inside", arg }, &c), RAD_OK);
++        CHECK_EQ(c.checkpoint_inside, want);
++        CHECK_EQ(row(c).value, std::string(arg));
++        CHECK_EQ(row(c).source, std::string("command line"));
++    }
++    for (const char* bad : { "nearest", "true", "1", "", "On" }) {
++        Config c;
++        CHECK_EQ(parse({ "--checkpoint-inside", bad }, &c), RAD_E_INVAL);
++    }
++}
++
++/* The checkpoints a chunk takes inside it: the engine's cap, but no more than the intervals the
++ * budget crosses and at least one; none with a span, no prefix cache, no slots or no interval.
++ * The checkpoint stage and the scheduler size by this one count. */
++TEST(checkpoints_inside_a_chunk_are_the_intervals_it_crosses_under_the_cap) {
++    Config c;
++    c.ckpt_inside_cuts = 8;
++    c.checkpoint_interval = 2048;
++    for (const auto& [tok, want] : std::vector<std::pair<int64_t, int64_t>>{
++             { 8192, 4 }, { 4096, 2 }, { 2048, 1 }, { 1024, 1 }, { 6144, 3 }, { 65536, 8 } }) {
++        c.max_tok = tok;
++        CHECK_EQ(c.ckpt_inside_count(), want);
++    }
++    c.max_tok = 8192;
++    Config off = c;
++    off.ckpt_inside_cuts = 0;
++    CHECK_EQ(off.ckpt_inside_count(), 0ll);
++    off = c; off.prefill_span = 2;
++    CHECK_EQ(off.ckpt_inside_count(), 0ll);
++    off = c; off.prefix_cache = false;
++    CHECK_EQ(off.ckpt_inside_count(), 0ll);
++    off = c; off.checkpoint_slots = 0;
++    CHECK_EQ(off.ckpt_inside_count(), 0ll);
++    off = c; off.checkpoint_interval = 0;
++    CHECK_EQ(off.ckpt_inside_count(), 0ll);
++}
++
+ /* --checkpoint-slots is auto by default, resolved by the engine once a snapshot's size is known;
+  * a count is taken as given, 0 included, and the report shows which. */
+ TEST(the_checkpoint_slots_are_auto_or_a_count) {
+@@ -2214,4 +2269,22 @@ TEST(autodiagnose_flag_and_mutual_exclusion) {
+     CHECK_EQ(parse_fresh({ "--autodiagnose", "--kld-record", "/tmp/r" }), RAD_E_INVAL);
+ }
+ 
++/* The engine chooses the prefill chunk only where the operator named none of the flags that bound
++ * it (Engine::auto_chunk), so a named flag must be recorded as given and an unnamed one not. */
++TEST(the_prefill_chunk_flags_are_recorded_as_given_only_when_named) {
++    Config d;
++    CHECK_EQ(parse({}, &d), RAD_OK);
++    CHECK_EQ(d.given.count("--max-num-batched-tokens"), 0u);
++    CHECK_EQ(d.given.count("--checkpoint-interval"), 0u);
++    CHECK_EQ(d.given.count("--prefill-span"), 0u);
++    CHECK_EQ(d.max_tok, 2048ll);
++    CHECK_EQ(d.checkpoint_interval, 2048ll);
++    Config c;
++    CHECK_EQ(parse({ "--max-num-batched-tokens", "2048", "--checkpoint-interval", "4096",
++                     "--prefill-span", "2" }, &c), RAD_OK);
++    CHECK_EQ(c.given.count("--max-num-batched-tokens"), 1u);
++    CHECK_EQ(c.given.count("--checkpoint-interval"), 1u);
++    CHECK_EQ(c.given.count("--prefill-span"), 1u);
++}
++
+ RAD_TEST_MAIN()
+diff --git a/tests/mem_test.cpp b/tests/mem_test.cpp
+index 2b925371..b1721eb6 100644
+--- a/tests/mem_test.cpp
++++ b/tests/mem_test.cpp
+@@ -7456,6 +7456,7 @@ TEST(a_staged_checkpoint_stores_what_a_direct_one_does) {
+         REQUIRE_EQ(f.build_groups(hybrid_conv_groups()), RAD_OK);
+         REQUIRE(f.kv.ckpt_stage() != nullptr);
+         CHECK_EQ(f.kv.ckpt_stage_bytes(), f.kv.checkpoint_live_bytes());
++        CHECK_EQ(f.kv.ckpt_stage_slots(), 1ll);
+         CHECK_OK(f.kv.add_sequence(1));
+         CHECK_OK(f.kv.ensure(1, 16));
+         const std::vector<int32_t> a = slots_of(f.kv, 1);
+@@ -7479,6 +7480,64 @@ TEST(a_staged_checkpoint_stores_what_a_direct_one_does) {
+     }
+ }
+ 
++/* Several checkpoints inside one chunk (--checkpoint-inside, Config::ckpt_inside_count): the stage
++ * holds one snapshot each, a snapshot's bytes apart rounded to the alignment, and snapshot k goes
++ * to its host slot as a direct save of the same state would, byte for byte, without touching the
++ * others. */
++TEST(a_stage_for_checkpoints_inside_a_chunk_holds_one_snapshot_each) {
++    if (!host_backend_or_skip("the checkpoint stage")) return;
++    Fixture f;
++    f.cfg.checkpoint_slots = 8;
++    f.cfg.ckpt_inside_cuts = 8;
++    f.cfg.max_tok = 4 * f.cfg.checkpoint_interval;   /* four intervals a chunk: four snapshots */
++    REQUIRE_EQ(f.build_groups(hybrid_conv_groups()), RAD_OK);
++    REQUIRE(f.kv.ckpt_stage() != nullptr);
++    CHECK_EQ(f.kv.ckpt_stage_slots(), 4ll);
++    const int64_t one = f.kv.checkpoint_live_bytes();
++    CHECK(f.kv.ckpt_stage_slot_bytes() >= one);
++    CHECK_EQ(f.kv.ckpt_stage_bytes(), 3 * f.kv.ckpt_stage_slot_bytes() + one);
++    CHECK(f.kv.ckpt_stage(3) != nullptr);
++    CHECK(f.kv.ckpt_stage(4) == nullptr);
++    CHECK(f.kv.ckpt_stage(-1) == nullptr);
++    CHECK_OK(f.kv.add_sequence(1));
++    CHECK_OK(f.kv.ensure(1, 16));
++    const std::vector<int32_t> a = slots_of(f.kv, 1);
++    const size_t nb = (size_t)f.kv.checkpoint_bytes();
++    RadStream st = nullptr;
++    REQUIRE_EQ(rad_stream_create(&st, 0), RAD_OK);
++    /* Two states, as two cuts of one step leave them: each into its own snapshot. */
++    int32_t direct[2] = { -1, -1 }, staged[2] = { -1, -1 };
++    for (int k = 0; k < 2; ++k) {
++        fill_states(f.kv, k);
++        REQUIRE_EQ(f.kv.alloc_checkpoint(&direct[k]), RAD_OK);
++        REQUIRE_EQ(f.kv.alloc_checkpoint(&staged[k]), RAD_OK);
++        std::memset(f.kv.checkpoint_ptr(direct[k]), 0xA5, nb);
++        std::memset(f.kv.checkpoint_ptr(staged[k]), 0x5A, nb);
++        CHECK_OK(f.kv.checkpoint_save(a.data(), (int)a.size(), direct[k], st));
++        CHECK_OK(f.kv.checkpoint_stage_rest(a.data(), (int)a.size(), st,
++                                            [](size_t, int64_t) { return false; }, k));
++        CHECK_OK(rad_stream_sync(st));
++    }
++    /* Out of order, after both: snapshot 1 did not overwrite snapshot 0. */
++    CHECK_OK(f.kv.checkpoint_stage_out(staged[1], st, 1));
++    CHECK_OK(f.kv.checkpoint_stage_out(staged[0], st, 0));
++    CHECK_OK(rad_stream_sync(st));
++    for (int k = 0; k < 2; ++k)
++        CHECK_EQ(std::memcmp(f.kv.checkpoint_ptr(direct[k]), f.kv.checkpoint_ptr(staged[k]), nb), 0);
++    CHECK(std::memcmp(f.kv.checkpoint_ptr(staged[0]), f.kv.checkpoint_ptr(staged[1]), nb) != 0);
++    /* Past the stage: refused, not written. */
++    CHECK(f.kv.checkpoint_stage_out(staged[0], st, 4) < 0);
++    rad_stream_destroy(st);
++
++    /* Off, the stage stays the single snapshot of a spanned tail, or none. */
++    Fixture g;
++    g.cfg.checkpoint_slots = 8;
++    g.cfg.max_tok = 4 * g.cfg.checkpoint_interval;
++    REQUIRE_EQ(g.build_groups(hybrid_conv_groups()), RAD_OK);
++    CHECK(g.kv.ckpt_stage() == nullptr);
++    CHECK_EQ(g.kv.ckpt_stage_slots(), 0ll);
++}
++
+ /* A model with a sliding window and no linear state snapshots the window behind a checkpoint:
+  * window_blocks pages per group, page j at position j, each page every layer's row of one block.
+  * A -1 row is a page below position zero: nothing is copied for it either way. A resumed sequence
+diff --git a/tests/mistrallarge5_test.cpp b/tests/mistrallarge5_test.cpp
+index b13b4ad1..454a01eb 100644
+--- a/tests/mistrallarge5_test.cpp
++++ b/tests/mistrallarge5_test.cpp
+@@ -257,6 +257,75 @@ TEST(mistrallarge5_declares_and_steps_lint_clean) {
+         }
+ }
+ 
++/* Checkpoints inside a prefill step (--checkpoint-inside, rad_ckpt_cuts): with the batch's cuts
++ * every GDP mixer runs its convolution and recurrence once a piece (ple_conv, gdp_chunk) and
++ * snapshots both its caches after every piece but the last, checkpoint k after piece k, so the
++ * snapshots come out in order behind the pieces that make them; the step stays lint-clean. A step
++ * without cuts runs each op once and snapshots nothing, and a cut in a step of two sequences, which
++ * the core never plans, fails the step by name rather than run with snapshots missing. */
++TEST(mistrallarge5_takes_checkpoints_inside_a_prefill_step) {
++    Chonk f;
++    RadBuilder b;
++    native_encs(b);
++    const RadBuildCtx ctx = build_ctx(0, 1);
++    REQUIRE_EQ(mistrallarge5::declare(&b, f.meta(), &ctx), RAD_OK);
++    mistrallarge5::Shape s9;
++    REQUIRE_EQ(mistrallarge5::read_shape(f.meta(), s9), RAD_OK);
++    const int n_gdp = (int)s9.n_gdp;
++    REQUIRE(n_gdp > 0);
++    {
++        auto k = kit(b, {}, { 64 }, 128);
++        auto v = run_passes(b, mistrallarge5::step, { k.get() }, 0, 1);
++        CHECK_PASSES(b, v);
++        const auto is = issued_ops(b, *v[0]);
++        CHECK_EQ(count_issued(is, "gdp_chunk"), n_gdp);
++        CHECK_EQ(count_issued(is, "ple_conv"), n_gdp);
++        CHECK(v[0]->snaps.empty());
++    }
++    {
++        auto k = kit(b, {}, { 64 }, 128);
++        int32_t cu[5] = { 0, 16, 32, 48, 64 };
++        k->b.ckpt_cut = 16;
++        k->b.ckpt_cu = cu;
++        auto v = run_passes(b, mistrallarge5::step, { k.get() }, 0, 1);
++        CHECK_PASSES(b, v);
++        const auto is = issued_ops(b, *v[0]);
++        CHECK_EQ(count_issued(is, "gdp_chunk"), 4 * n_gdp);
++        CHECK_EQ(count_issued(is, "ple_conv"), 4 * n_gdp);
++        const auto& sn = v[0]->snaps;
++        REQUIRE_EQ(sn.size(), (size_t)(2 * 3 * n_gdp));
++        int out_of_order = 0;
++        for (size_t i = 0; i < sn.size(); ++i) {
++            /* Per layer: state then conv for k = 0, 1, 2. */
++            const int want_k = (int)(i / 2) % 3;
++            out_of_order += sn[i].k != want_k;
++            out_of_order += i > 0 && sn[i].at < sn[i - 1].at;
++            /* Both of a pair name the same layer, and snapshot k sits after k + 1 pieces of that
++             * layer's recurrence were issued. */
++            if (i % 2 == 1) out_of_order += sn[i].layer != sn[i - 1].layer;
++        }
++        CHECK_EQ(out_of_order, 0);
++        /* The first snapshot follows the first layer's first piece: one ple_conv and one
++         * gdp_chunk before it, not the whole step's. */
++        size_t conv_before = 0, chunk_before = 0;
++        for (size_t i = 0; i < sn[0].at && i < v[0]->issues.size(); ++i) {
++            const std::string& op = is[i];
++            conv_before += op == "ple_conv";
++            chunk_before += op == "gdp_chunk";
++        }
++        CHECK_EQ(conv_before, (size_t)1);
++        CHECK_EQ(chunk_before, (size_t)1);
++    }
++    {
++        auto k = kit(b, {}, { 32, 32 }, 128);
++        int32_t cu[3] = { 0, 16, 64 };
++        k->b.ckpt_cut = 16;
++        k->b.ckpt_cu = cu;
++        auto v = run_passes(b, mistrallarge5::step, { k.get() }, 0, 1);
++        CHECK(v[0]->step_fail.find("checkpoint inside the step") != std::string::npos);
++    }
++}
++
+ /* The checkpoint side of the name map follows skeleton.md §7: the mixer's ports under its own
+  * index, a dense FFN's under the `-` index, every MoE tensor of a shortcut block under the MIXER's
+  * index and nothing under the `E` index; the top-level embedding, readout, norm and untied head. */
+diff --git a/tests/ref_test.cpp b/tests/ref_test.cpp
+index fa574ce6..17df7385 100644
+--- a/tests/ref_test.cpp
++++ b/tests/ref_test.cpp
+@@ -33,6 +33,7 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <deque>
++#include <memory>
+ #include <string>
+ #include <thread>
+ #include <vector>
+@@ -1731,6 +1732,46 @@ TEST(gdp_update_and_chunk_match_torch_release_heads) {
+     gdp_check_case(kGdpFull, kGdpFullALog, kGdpFullDtBias, kGdpFullO, kGdpFullState, "full");
+ }
+ 
++/* A checkpoint inside a prefill step (--checkpoint-inside) runs gdp_chunk a piece at a time over
++ * the step's operands, the state handed on through the slot as between two chunks (has_init from
++ * the second piece on). Cut where the uncut run's 64-step blocks already end -- a multiple of 64
++ * tokens at householder 3 -- each piece repeats the uncut run's arithmetic, so the outputs and the
++ * final state are the same bits. Cut elsewhere the blocks restart at the cut: still the recurrence,
++ * to rounding, but not the uncut run's bits. */
++TEST(gdp_chunk_in_pieces_cut_at_block_edges_is_the_uncut_run) {
++    static const GdpCase c = { 114756777ull, 2, 16, 8, 3, 1, { 200 }, { 1 } };
++    const float al[] = { 0.5f, -1.0f }, db[] = { 0.25f, -0.75f };
++    GdpIn whole(c, al, db);
++    {
++        A x = whole.args("gdp_chunk", whole.q, whole.k, whole.v, whole.a, whole.b, 64);
++        REQUIRE_EQ(run("gdp_chunk", x), RAD_OK);
++    }
++    const int64_t no = whole.tok * c.H * c.Dv, ns = (int64_t)c.H * c.Dv * c.Dk;
++    auto in_pieces = [&](std::initializer_list<int32_t> rows) {
++        auto in = std::make_unique<GdpIn>(c, al, db);
++        const std::vector<int32_t> r(rows);
++        for (size_t p = 0; p + 1 < r.size(); ++p) {
++            st_int(RAD_I32, in->cu.t.data, 0, r[p]);
++            st_int(RAD_I32, in->cu.t.data, 1, r[p + 1]);
++            st_int(RAD_I32, in->init.t.data, 0, p == 0 ? c.init[0] : 1);
++            A x = in->args("gdp_chunk", in->q, in->k, in->v, in->a, in->b, 64);
++            CHECK_EQ(run("gdp_chunk", x), RAD_OK);   /* REQUIRE returns, and this lambda returns `in` */
++        }
++        return in;
++    };
++    const auto edges = in_pieces({ 0, 64, 128, 200 });
++    CHECK(std::memcmp(edges->o.mem.data(), whole.o.mem.data(), (size_t)no * 4) == 0);
++    CHECK(std::memcmp(edges->state.mem.data(), whole.state.mem.data(), (size_t)ns * 4) == 0);
++
++    const auto off = in_pieces({ 0, 100, 200 });
++    const double eo = gdp_err(off->o, (const float*)whole.o.mem.data(), no);
++    const double es = gdp_err(off->state, (const float*)whole.state.mem.data(), ns);
++    std::printf("  cut at 100 (not a block edge): o err %.3g, state err %.3g vs the uncut run\n", eo,
++                es);
++    CHECK(eo < 2e-6);
++    CHECK(es < 2e-6);
++}
++
+ /* The convolution's output is one row [q | k | v] and the gates one row [a | b]; the ops read
+  * column views of both with their own row pitch, and must agree with the packed operands. */
+ TEST(gdp_reads_column_views_of_fused_rows) {
+diff --git a/tests/sched_fakes.h b/tests/sched_fakes.h
+index af95dac2..00bb2d5d 100644
+--- a/tests/sched_fakes.h
++++ b/tests/sched_fakes.h
+@@ -625,7 +625,13 @@ struct FakePC : IPrefixCache {
+     }
+     std::vector<int64_t> committed;
+     void commit_checkpoint(const Request&, int64_t pos) override { committed.push_back(pos); }
+-    int reserve_checkpoint(const Request&, int64_t, int32_t* slot_out) override {
++    /* Positions reserve_checkpoint refuses, as a store with every slot taken this step does, and
++     * the ones given back without a save. */
++    std::vector<int64_t> refuse;
++    std::vector<int64_t> aborted;
++    void abort_checkpoint(const Request&, int64_t pos) override { aborted.push_back(pos); }
++    int reserve_checkpoint(const Request&, int64_t pos, int32_t* slot_out) override {
++        if (std::find(refuse.begin(), refuse.end(), pos) != refuse.end()) return RAD_E_FULL;
+         ++reserved;
+         *slot_out = next_slot++;
+         return RAD_OK;
+diff --git a/tests/sched_test.cpp b/tests/sched_test.cpp
+index ffe3eab6..50819e3c 100644
+--- a/tests/sched_test.cpp
++++ b/tests/sched_test.cpp
+@@ -1197,6 +1197,202 @@ TEST(a_tail_snapshot_inside_the_last_chunk_has_no_quarter_interval_floor) {
+     CHECK_EQ(b_ck, 2048);
+ }
+ 
++/* --checkpoint-inside: a Fixture whose prefill keeps its interval checkpoints inside a chunk of
++ * the budget -- interval 2048, budget 8192, quantum 64 -- with the stage holding four (the
++ * engine's cap of eight, under the four intervals the budget crosses). */
++static void inside_fixture(Fixture& f, bool exact = false) {
++    f.build(/*blocks=*/4096, /*states=*/64, /*max_tok=*/8192, /*max_ctx=*/32768);
++    f.prog.meta.n_ctx_train = 32768;
++    f.cfg.checkpoint_interval = 2048;
++    f.cfg.ckpt_inside_cuts = 8;
++    f.cfg.prefix_exact = exact;
++}
++
++/* A prefill alone in its step takes the budget's chunk, not the interval's, and the interval's
++ * checkpoints inside it: every boundary it crosses, the tail snapshot at the last quantum boundary
++ * (nearest), a chat prompt's at its history's end with none past it, the request's own point; a
++ * chunk with more than the stage holds ends at the next one. Without the stage's count set, every
++ * interval splits the chunk as before. */
++TEST(a_lone_prefill_keeps_its_interval_checkpoints_inside_a_budget_chunk) {
++    Fixture f;
++    inside_fixture(f);
++    CHECK_OK(f.start());
++    CHECK_EQ(f.sch.geometry().inside, 4ll);
++    f.sch.set_inside_cuts(f.sch.geometry().inside);
++    int64_t ck = -1;
++    InsideCkpts more;
++    auto pos = [&] { return std::vector<int64_t>(more.pos, more.pos + more.n); };
++    /* The first chunk: the whole budget, three boundaries inside, the fourth its end's. */
++    CHECK_EQ(f.sch.plan_chunk(0, 20000, 8192, &ck, 0, nullptr, &more), 8192);
++    CHECK_EQ(ck, 8192);
++    CHECK(pos() == std::vector<int64_t>({ 2048, 4096, 6144 }));
++    /* From a resume off the grid: four inside, the chunk's end between two boundaries. */
++    CHECK_EQ(f.sch.plan_chunk(7040, 20000, 8192, &ck, 0, nullptr, &more), 8192);
++    CHECK_EQ(ck, 14336);
++    CHECK(pos() == std::vector<int64_t>({ 8192, 10240, 12288 }));
++    /* The last chunk: a boundary and the tail snapshot at the last quantum boundary, both inside,
++     * however few rows the tail is past the boundary below it (it cuts nothing). */
++    CHECK_EQ(f.sch.plan_chunk(16384, 20000, 8192, &ck, 0, nullptr, &more), 3616);
++    CHECK_EQ(ck, 19968);
++    CHECK(pos() == std::vector<int64_t>({ 18432 }));
++    CHECK_EQ(f.sch.plan_chunk(16384, 18500, 8192, &ck, 0, nullptr, &more), 2116);
++    CHECK_EQ(ck, 18496);
++    CHECK(pos() == std::vector<int64_t>({ 18432 }));
++    /* More than the stage holds: the request's own point (on its quantum) makes five, so the chunk
++     * ends at the fifth, which is its end's. */
++    CHECK_EQ(f.sch.plan_chunk(1024, 20000, 8192, &ck, 3000, nullptr, &more), 7168);
++    CHECK_EQ(ck, 8192);
++    CHECK(pos() == std::vector<int64_t>({ 2048, 2944, 4096, 6144 }));
++    /* A chat prompt: boundaries up to where its history ends and the snapshot there, none past. */
++    Request r;
++    r.history_end = 5000;
++    CHECK_EQ(f.sch.plan_chunk(0, 12000, 8192, &ck, 0, &r, &more), 8192);
++    CHECK_EQ(ck, 4992);
++    CHECK(pos() == std::vector<int64_t>({ 2048, 4096 }));
++    /* A prompt shorter than an interval keeps none (the tail rule's first-interval floor). */
++    CHECK_EQ(f.sch.plan_chunk(0, 1500, 8192, &ck, 0, nullptr, &more), 1500);
++    CHECK_EQ(ck, -1ll);
++    CHECK_EQ(more.n, 0);
++    /* --prefill-tail-snapshot off: the boundaries only. */
++    Fixture t;
++    inside_fixture(t);
++    t.cfg.prefill_tail_snapshot = false;
++    CHECK_OK(t.start());
++    t.sch.set_inside_cuts(t.sch.geometry().inside);
++    CHECK_EQ(t.sch.plan_chunk(16384, 20000, 8192, &ck, 0, nullptr, &more), 3616);
++    CHECK_EQ(ck, 18432);
++    CHECK_EQ(more.n, 0);
++    /* Not set (the engine sets it once the stage is carved): the interval splits the chunk. */
++    f.sch.set_inside_cuts(0);
++    CHECK_EQ(f.sch.plan_chunk(0, 20000, 8192, &ck, 0, nullptr, &more), 2048);
++    CHECK_EQ(ck, 2048);
++    CHECK_EQ(more.n, 0);
++}
++
++/* Under --prefix-resume exact with --checkpoint-inside on, the resume grid is the interval: every
++ * interval checkpoint is a resume point, the tail snapshot is the boundary below the prompt's end
++ * (inside its last chunk), and a chunk split at every interval, as a shared step's is, starts on
++ * that grid too. */
++TEST(under_exact_the_checkpoints_inside_a_chunk_put_the_grid_on_the_interval) {
++    Fixture f;
++    inside_fixture(f, /*exact=*/true);
++    CHECK_OK(f.start());
++    CHECK(f.sch.geometry().exact);
++    CHECK_EQ(f.sch.geometry().inside, 4ll);
++    CHECK_EQ(f.sch.geometry().grid, 2048ll);
++    f.sch.set_inside_cuts(4);
++    int64_t ck = -1;
++    InsideCkpts more;
++    auto pos = [&] { return std::vector<int64_t>(more.pos, more.pos + more.n); };
++    CHECK_EQ(f.sch.plan_chunk(0, 20000, 8192, &ck, 0, nullptr, &more), 8192);
++    CHECK_EQ(ck, 8192);
++    CHECK(pos() == std::vector<int64_t>({ 2048, 4096, 6144 }));
++    CHECK_EQ(f.sch.plan_chunk(16384, 20000, 8192, &ck, 0, nullptr, &more), 3616);
++    CHECK_EQ(ck, 18432);
++    CHECK_EQ(more.n, 0);
++    CHECK_EQ(f.sch.tail_checkpoint(20000), 18432ll);
++    f.sch.set_inside_cuts(0);
++    CHECK_EQ(f.sch.plan_chunk(0, 20000, 8192, &ck, 0, nullptr, &more), 2048);
++    CHECK_EQ(ck, 2048);
++    /* Without --checkpoint-inside the exact grid is the budget chunk's, as before. */
++    Fixture g;
++    inside_fixture(g, /*exact=*/true);
++    g.cfg.ckpt_inside_cuts = 0;
++    CHECK_OK(g.start());
++    CHECK_EQ(g.sch.geometry().inside, 0ll);
++}
++
++/* The step sequence of a lone prefill: each chunk the budget's, every checkpoint inside it
++ * reserved, handed to the plugin as cuts (RadBatch::ckpt_cut, ckpt_cu = {0, c_1..c_n, n_tok}) and
++ * committed with the chunk, in order. */
++TEST(a_lone_prefill_commits_every_checkpoint_inside_its_chunks) {
++    Fixture f;
++    inside_fixture(f);
++    CHECK_OK(f.start());
++    f.sch.set_inside_cuts(f.sch.geometry().inside);
++    const uint64_t a = f.submit(20000, 2);
++    REQUIRE(a != 0);
++    struct Want { int32_t n; std::vector<int32_t> more; int32_t tok; std::vector<int32_t> cu; };
++    const std::vector<Want> want = {
++        { 8192, { 2047, 4095, 6143 }, 8191, { 0, 2048, 4096, 6144, 8192 } },
++        { 8192, { 2047, 4095, 6143 }, 8191, { 0, 2048, 4096, 6144, 8192 } },
++        { 3616, { 2047 }, 19968 - 16384 - 1, { 0, 2048, 3584, 3616 } },
++    };
++    for (const Want& w : want) {
++        const RadBatch* b = f.sch.step();
++        REQUIRE(b != nullptr);
++        REQUIRE_EQ(f.sch.plan().e.size(), (size_t)1);
++        const StepEntry& e = f.sch.plan().e[0];
++        CHECK_EQ(e.seq, a);
++        CHECK_EQ(e.n_tokens, w.n);
++        CHECK_EQ(e.ckpt_tok, w.tok);
++        CHECK(std::vector<int32_t>(e.ckpt_more_tok, e.ckpt_more_tok + e.n_ckpt_more) == w.more);
++        CHECK_EQ(b->ckpt_cut, w.cu[1]);
++        REQUIRE(b->ckpt_cu != nullptr);
++        CHECK(std::vector<int32_t>(b->ckpt_cu, b->ckpt_cu + w.cu.size()) == w.cu);
++        f.commit_plain();
++    }
++    CHECK(f.pc.committed == std::vector<int64_t>({ 2048, 4096, 6144, 8192, 10240, 12288, 14336,
++                                                   16384, 18432, 19968 }));
++    CHECK(f.pc.aborted.empty());
++}
++
++/* A checkpoint the store refuses is not taken: the plugin is handed one cut fewer, the others
++ * stand. */
++TEST(a_refused_checkpoint_inside_a_chunk_is_a_cut_fewer) {
++    Fixture f;
++    inside_fixture(f);
++    CHECK_OK(f.start());
++    f.sch.set_inside_cuts(4);
++    f.pc.refuse = { 4096 };
++    REQUIRE(f.submit(9000, 2) != 0);
++    const RadBatch* b = f.sch.step();
++    REQUIRE(b != nullptr);
++    const StepEntry& e = f.sch.plan().e[0];
++    CHECK_EQ(e.n_tokens, 8192);
++    CHECK(std::vector<int32_t>(e.ckpt_more_tok, e.ckpt_more_tok + e.n_ckpt_more) ==
++          std::vector<int32_t>({ 2047, 6143 }));
++    CHECK_EQ(e.ckpt_tok, 8191);
++    CHECK_EQ(b->ckpt_cut, 2048);
++    CHECK(std::vector<int32_t>(b->ckpt_cu, b->ckpt_cu + 4) == std::vector<int32_t>({ 0, 2048, 6144, 8192 }));
++    f.commit_plain();
++    CHECK(f.pc.committed == std::vector<int64_t>({ 2048, 6144, 8192 }));
++}
++
++/* A prefill that shares its step (another request admitted, a decode row) is planned as without
++ * --checkpoint-inside: its chunks split at the interval and no checkpoint lies inside one, so the
++ * batch hands the plugin no cut. Alone again, it takes its checkpoints inside. */
++TEST(a_prefill_sharing_its_step_splits_at_the_interval_as_before) {
++    Fixture f;
++    inside_fixture(f);
++    CHECK_OK(f.start());
++    f.sch.set_inside_cuts(4);
++    REQUIRE(f.submit(9000, 2) != 0);
++    REQUIRE(f.submit(9000, 2) != 0);
++    int shared = 0, lone_inside = 0, bad = 0;
++    for (int k = 0; k < 40; ++k) {
++        const RadBatch* b = f.sch.step();
++        if (!b) break;
++        const StepPlan& p = f.sch.plan();
++        if (p.e.size() > 1) {
++            ++shared;
++            bad += b->ckpt_cut != 0;
++            for (const StepEntry& e : p.e) {
++                bad += e.n_ckpt_more != 0;
++                bad += e.ckpt_tok >= 0 && e.ckpt_tok + 1 != e.n_tokens;
++                bad += e.is_prefill && e.n_tokens > 2048;
++            }
++        } else if (p.e[0].n_ckpt_more > 0) {
++            ++lone_inside;
++        }
++        f.commit_plain();
++    }
++    CHECK(shared > 0);
++    CHECK_EQ(bad, 0);
++    (void)lone_inside;
++    CHECK(f.pc.aborted.empty());
++}
++
+ /* A span moves no checkpoint and no piece, from a prompt's start or from any checkpoint a turn
+  * resumes from: every chunk end and checkpoint it makes is one a span of 1 makes, and the deepest
+  * checkpoint (where the next turn resumes) is the same. */
+@@ -12117,3 +12313,130 @@ TEST(fail_media_item_fails_owning_request_and_cancels_siblings) {
+     REQUIRE(got != nullptr);
+     CHECK_EQ((int)got->state, (int)ReqState::Failed);
+ }
++
++/* ================================================================== the auto prefill chunk */
++/* autochunk_choose (core/sched/geometry.h): where routed experts are read from host memory the
++ * chunk is raised until compute covers the link, under a cap and an arena share of the card. */
++static AutoChunkIn autochunk_in(int64_t experts_gib, int64_t resident_gib) {
++    AutoChunkIn in;
++    in.expert_bytes   = experts_gib << 30;
++    in.resident_bytes = resident_gib << 30;
++    in.arena_base     = 1ll << 30;                 /* 1 GiB at 2048, as the 95B model's 1.06 GiB */
++    in.arena_cap      = 7ll << 29;                 /* 3.5 GiB at the 8192 cap */
++    in.vram_capacity  = 32ll << 30;
++    return in;
++}
++
++TEST(autochunk_keeps_the_default_when_every_expert_is_on_the_card) {
++    const AutoChunkOut o = autochunk_choose(autochunk_in(20, 20));
++    CHECK_EQ(o.tok, kAutoChunkBase);
++    CHECK_EQ(o.staged_bytes, 0ll);
++    CHECK_EQ(autochunk_choose(autochunk_in(20, 25)).tok, kAutoChunkBase);   /* resident past the plane */
++}
++
++TEST(autochunk_keeps_the_default_when_little_is_read_from_host_memory) {
++    /* 1 GiB at 12 GB/s is 0.09 s, which 2048 tokens at 4000 tokens/s (0.5 s) cover. */
++    const AutoChunkOut o = autochunk_choose(autochunk_in(20, 19));
++    CHECK_EQ(o.tok, kAutoChunkBase);
++    CHECK_EQ(o.staged_bytes, 1ll << 30);
++    CHECK(!o.arena_limited);
++}
++
++TEST(autochunk_rises_one_doubling_at_a_time_and_stops_at_the_cap) {
++    /* 4 GiB: 0.36 s link, 1431 tokens wanted, still 2048. 8 GiB: 0.72 s, 2863 tokens, 4096. */
++    CHECK_EQ(autochunk_choose(autochunk_in(20, 16)).tok, 2048ll);
++    const AutoChunkOut a = autochunk_choose(autochunk_in(20, 12));
++    CHECK_EQ(a.tok, 4096ll);
++    CHECK_EQ(a.wanted_tok, 2863ll);
++    /* 25 GiB staged: 2.2 s, 8900 tokens wanted, past the cap. */
++    const AutoChunkOut b = autochunk_choose(autochunk_in(30, 5));
++    CHECK_EQ(b.tok, kAutoChunkCap);
++    CHECK(b.wanted_tok > kAutoChunkCap);
++    CHECK(!b.arena_limited);
++}
++
++TEST(autochunk_is_held_back_by_the_arena_share_of_the_card) {
++    AutoChunkIn in = autochunk_in(30, 5);
++    in.vram_capacity = 16ll << 30;                 /* 1/8 of the card is 2 GiB: 2048 + 1 GiB per 2731 */
++    const AutoChunkOut o = autochunk_choose(in);
++    CHECK(o.arena_limited);
++    CHECK(o.tok < kAutoChunkCap);
++    CHECK(o.tok >= kAutoChunkBase);
++    CHECK(o.arena_at_tok <= in.vram_capacity / kAutoChunkArenaShare);
++    in.vram_capacity = 4ll << 30;                  /* a share under the arena at 2048: the default stands */
++    CHECK_EQ(autochunk_choose(in).tok, kAutoChunkBase);
++}
++
++TEST(autochunk_rounds_down_to_the_quantum_and_never_below_the_default) {
++    AutoChunkIn in = autochunk_in(30, 5);
++    in.cap_tok = 7000;                             /* a cap that is no power of two times 2048 */
++    in.quantum = 192;
++    const AutoChunkOut o = autochunk_choose(in);
++    CHECK_EQ(o.tok % 192, 0ll);
++    CHECK(o.tok >= kAutoChunkBase);
++    CHECK(o.tok <= 7000);
++    in.quantum = 4096;                             /* a quantum above the default: never below it */
++    CHECK(autochunk_choose(in).tok >= kAutoChunkBase);
++}
++
++TEST(autochunk_defaults_match_the_config_defaults) {
++    Config c;
++    CHECK_EQ(c.max_tok, kAutoChunkBase);
++    CHECK_EQ(c.checkpoint_interval, kAutoChunkBase);
++}
++
++/* The arena ladder: a raised chunk keeps the default's levels, so a step above the default's top level
++ * (1024 here) is staged. Default and named chunks keep today's levels exactly. */
++static bool ladder_is(const std::vector<int64_t>& v, std::initializer_list<int64_t> w) {
++    return v.size() == w.size() && std::equal(v.begin(), v.end(), w.begin());
++}
++
++TEST(arena_ladder_default_and_named_chunks_keep_today_s_levels) {
++    CHECK(ladder_is(arena_ladder(256, 2048, 0, false), { 256, 1024 }));
++    CHECK(ladder_is(arena_ladder(256, 4096, 0, false), { 256, 1024 }));
++    CHECK(ladder_is(arena_ladder(256, 8192, 0, false), { 256, 1024, 4096 }));   /* named by the operator */
++    CHECK(ladder_is(arena_ladder(256, 16384, 0, false), { 256, 1024, 4096 }));
++    CHECK(ladder_is(arena_ladder(256, 1024, 0, false), { 256 }));
++}
++
++TEST(arena_ladder_raised_chunk_stops_where_the_default_stops) {
++    CHECK(ladder_is(arena_ladder(256, 8192, 0, true), { 256, 1024 }));
++    CHECK(ladder_is(arena_ladder(256, 4096, 0, true), { 256, 1024 }));
++    CHECK(ladder_is(arena_ladder(256, 6144, 0, true), { 256, 1024 }));
++    /* with a larger smallest level the ladder is what the default's is */
++    CHECK(ladder_is(arena_ladder(2048, 8192, 0, true), {}));
++    CHECK(arena_ladder(256, 8192, 0, true) == arena_ladder(256, kAutoChunkBase, 0, false));
++}
++
++TEST(arena_ladder_span_level_is_kept_for_a_span) {
++    CHECK(ladder_is(arena_ladder(256, 8192, 3000, false), { 256, 1024, 3000 }));
++}
++
++TEST(autochunk_skip_reason_names_each_case_and_is_empty_when_the_rule_applies) {
++    CHECK(autochunk_skip_reason(AutoChunkGate{}).empty());
++    int n = 0;
++    auto one = [&](auto set) {
++        AutoChunkGate g;
++        set(g);
++        const std::string r = autochunk_skip_reason(g);
++        CHECK(!r.empty());
++        ++n;
++        return r;
++    };
++    CHECK(one([](AutoChunkGate& g) { g.named_max = true; }).find("named") != std::string::npos);
++    CHECK(one([](AutoChunkGate& g) { g.tp = true; }).find("card") != std::string::npos);
++    CHECK(one([](AutoChunkGate& g) { g.deterministic = true; }).find("deterministic") != std::string::npos);
++    CHECK(one([](AutoChunkGate& g) { g.disk_tier = true; }).find("disk") != std::string::npos);
++    CHECK(one([](AutoChunkGate& g) { g.kv_resident = true; }).find("KV") != std::string::npos);
++    CHECK(one([](AutoChunkGate& g) { g.span = true; }).find("span") != std::string::npos);
++    CHECK(one([](AutoChunkGate& g) { g.max_not_default = true; g.lora = true; }).find("other means") != std::string::npos);
++    one([](AutoChunkGate& g) { g.debug_graph = true; });
++    one([](AutoChunkGate& g) { g.calib_or_kld = true; });
++    one([](AutoChunkGate& g) { g.no_host_pool = true; });
++    one([](AutoChunkGate& g) { g.lora = true; });
++    one([](AutoChunkGate& g) { g.cvec = true; });
++    one([](AutoChunkGate& g) { g.host_backend = true; });
++    one([](AutoChunkGate& g) { g.placement = true; });
++    one([](AutoChunkGate& g) { g.generator = true; });
++    CHECK_EQ(n, 15);
++}

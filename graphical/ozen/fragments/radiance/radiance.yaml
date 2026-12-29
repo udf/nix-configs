@@ -19,7 +19,7 @@ defaults:
 
 groups:
   card0:
-    exclusive: [qwen4-iq4r-256k, qwen4-iq4r-256k-nrf]
+    exclusive: [qwen4-iq4r-256k, qwen4-iq4r-256k-nrf, nemochonk-95b]
 
 x-qwen4-base: &qwen4-base
   tp: 1
@@ -39,7 +39,7 @@ x-qwen4-base: &qwen4-base
   num-speculative-tokens: 7
   placement: expert_tiered
   prefix-cache-mib: 4096
-  prefix-cache-save: /state/prefix-cache.save
+  prefix-cache-save: /state/prefix-cache-qwen4.save
   prefix-resume: nearest
   reasoning-effort-map: { medium: high, max: xhigh }
   reasoning-effort-budgets:
@@ -70,3 +70,47 @@ models:
     control-vector: on
     max-model-len: 262144
     host-pool-mib: 15360
+
+  nemochonk-95b:
+    model: /models/breadchonk-v4-37g-downboost-mtp.rad
+    tp: 1
+    placement: expert_tiered
+    copyless-residents: true
+    host-pool-mib: 21504
+    kv-cache-dtype: i6r
+    state-cache-dtype: f32
+    embedding-placement: ram
+    vision-tower-placement: disk
+    ngram-placement: disk
+    mm-max-patches: 4096
+    num-speculative-tokens: 3
+    draft-window: fixed
+    draft-coupling: on
+    draft-verify: traversal
+    draft-depth: adaptive
+    draft-depth-max: 3
+    draft-depth-min: 1
+    draft-depth-stop: 0.45
+    draft-depth-load: on
+    draft-suffix: on
+    draft-suffix-max: 5
+    draft-hybrid: off
+    max-model-len: 524288
+    max-num-seqs: 1
+    # Leave this unset so PR #1561 can select the prefill chunk automatically.
+    # max-num-batched-tokens: 2048
+    prefix-resume: nearest
+    prefix-cache-mib: 4096
+    prefix-cache-save: /state/prefix-cache-nemochonk-95b.save
+    checkpoint-inside: auto
+    checkpoint-dtype: bf16
+    checkpoint-slots: 32
+    thinking-token-budget: 6144
+    temp: 1.0
+    top-p: 1.0
+    min-p: 0.005
+    reasoning-effort: low
+    reasoning-effort-map: medium=low,minimal=low,xhigh=max
+    plugin-options:
+      mistrallarge5:
+        drafter: mtp
