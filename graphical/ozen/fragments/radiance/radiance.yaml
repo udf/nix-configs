@@ -6,6 +6,7 @@ server:
 memory:
   gpu-headroom-mib: 512
   host-headroom-mib: 2048
+  host-floor-mib: 2048
   queue-reserve: 1
 
 scheduler:
@@ -104,7 +105,7 @@ models:
     prefix-cache-save: /state/prefix-cache-nemochonk-95b.save
     checkpoint-inside: auto
     checkpoint-dtype: bf16
-    checkpoint-slots: 32
+    checkpoint-slots: 64
     thinking-token-budget: 6144
     temp: 1.0
     top-p: 1.0
