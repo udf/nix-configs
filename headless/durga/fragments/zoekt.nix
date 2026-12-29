@@ -170,6 +170,10 @@ in
         repoName = "crane";
         branches = [ "master" ];
       };
+      "https://github.com/mpv-player/mpv.git" = {
+        repoName = "mpv";
+        branches = [ "master" ];
+      };
     };
   };
 
