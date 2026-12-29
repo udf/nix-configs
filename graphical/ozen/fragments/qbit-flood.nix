@@ -15,6 +15,8 @@ let
   groupName = config.services.qbittorrent.group;
   qbittorrentRules = "g:${groupName}:rwX,d:g:${groupName}:rwX";
 
+  flood = pkgs.callPackage ../../../common/packages/flood { };
+
   mediaAclConf = pkgs.writeText "media-acls.conf" ''
     A+ /downloads/qbit - - - - ${qbittorrentRules}
     A+ /booty/media/qbit - - - - ${qbittorrentRules}
@@ -34,6 +36,7 @@ in
     openFirewall = false;
     host = "localhost";
     port = 3000;
+    package = flood;
   };
 
   networking.firewall = {

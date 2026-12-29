@@ -1,0 +1,17 @@
+--- a/client/src/sass/tools/_themes.scss
++++ b/client/src/sass/tools/_themes.scss
+@@ -179,10 +179,10 @@
+     torrent--tertiary--foreground--stopped: #c3ccd3,
+     torrent--tertiary--foreground--selected: rgba(colors.$white, 0.9),
+     torrent--tertiary--foreground--selected--stopped: rgba(colors.$white, 0.5),
+-    torrent--background--hover: #f6f8fa,
+-    torrent--background--selected: colors.$blue,
+-    torrent--background--error: colors.$red,
+-    torrent--background--warning: #f59e0b,
++    torrent--background--hover: color.mix(#f6f8fa, colors-dark.$md-surface-dark, 50%),
++    torrent--background--selected: color.mix(colors.$blue, colors-dark.$md-surface-dark, 50%),
++    torrent--background--error: color.mix(colors.$red, colors-dark.$md-surface-dark, 50%),
++    torrent--background--warning: color.mix(#f59e0b, colors-dark.$md-surface-dark, 50%),
+     torrent--border: 1px solid colors-dark.$md-text-dividers-dark,
+     torrent--border--selected: color.adjust(colors.$blue, $lightness: -3%),
+     torrent--border--selected--error: color.adjust(colors.$red, $lightness: -3%),

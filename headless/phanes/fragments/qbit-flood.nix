@@ -7,6 +7,7 @@
 }:
 let
   unstable = import inputs.nixpkgs-unstable { system = pkgs.stdenv.hostPlatform.system; };
+  flood = unstable.callPackage ../../../common/packages/flood { };
   serviceOpts = {
     after = [ "backup-qbit.automount" ];
     requires = [ "backup-qbit.automount" ];
@@ -31,7 +32,7 @@ in
     openFirewall = true;
     host = "0.0.0.0";
     port = 3000;
-    package = unstable.flood;
+    package = flood;
   };
 
   environment.etc."qbit/on_done.sh".source = pkgs.writeScript "on_done.sh" ''

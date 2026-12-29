@@ -642,7 +642,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-t9ETZWhqTs/GDtu6wBEq9HWeuHjLIZ7+cX/rw9QTwHU=",
+        "narHash": "sha256-oMcBXZY42PTE8iqXqt+9uYageI2QCLwGoVY128ZVZNE=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -657,7 +657,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-fBy73xLhU/CtnOqBx6HH/GT4qcvnUFwSUlt4h7lzynA=",
+        "narHash": "sha256-BCW/huDxk94/dUu1E1kndUyj8Qhswfq4Iq92RcNg2ho=",
         "path": "./headless/phanes",
         "type": "path"
       },
