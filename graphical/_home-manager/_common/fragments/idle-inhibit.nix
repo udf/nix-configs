@@ -17,4 +17,11 @@
       ];
     };
   };
+
+  systemd.user.services.wayland-pipewire-idle-inhibit = {
+    Unit = {
+      PartOf = [ "graphical-session.target" ];
+      ConditionEnvironment = [ "WAYLAND_DISPLAY" ];
+    };
+  };
 }
