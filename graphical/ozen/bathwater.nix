@@ -121,6 +121,7 @@
   disko.zfs.settings.datasets."bathwater/faucet/downloads".properties = {
     mountpoint = "legacy";
     recordsize = "1M";
+    primarycache = "metadata";
   };
 
   fileSystems."/games" = {
@@ -140,5 +141,6 @@
     mountpoint = "legacy";
     recordsize = "128K";
     compression = "lz4";
+    primarycache = "metadata";
   };
 }
