@@ -1,0 +1,4 @@
+window-rule {
+  match app-id="discord"
+  scroll-factor 0.75
+}
