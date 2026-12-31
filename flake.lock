@@ -182,7 +182,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-1ml9O7/DBAhyEmV6FmUdH+agGrg5ibNSHErZPRjTw94=",
+        "narHash": "sha256-yWIqhbgc8LqEK/bCp4ic/hBJ1BHAq8DaS5GVfKymDuU=",
         "path": "./headless/durga",
         "type": "path"
       },
@@ -642,7 +642,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-IQw+De7WuOF1Z/CKEzadduoztz44APQ6QzsdFc1cIJ0=",
+        "narHash": "sha256-ivXoNfxz/7XtY5thqfk13UsPJm4dNRnJbv1ga76CNEU=",
         "path": "./graphical/ozen",
         "type": "path"
       },
