@@ -28,7 +28,7 @@ let
   };
 
   # RX 9070 XT (gfx1201) patches from bernardolsp/rx-9070-xt-local-ai
-  patchBase = "https://raw.githubusercontent.com/bernardolsp/rx-9070-xt-local-ai/d77f125a375b48761188fbaae6eb2e7724c93b55/patches";
+  patchBase = "https://raw.githubusercontent.com/bernardolsp/rx-9070-xt-local-ai/main/patches";
   glimmerTurbo = fetchurl {
     url = "${patchBase}/radiance-2.13.0-glimmer-turbo.patch";
     hash = "sha256-YVBgTz3XiRB5gJ37K6m2nusPb3UpElJottsVXicX3A0=";
@@ -37,15 +37,29 @@ let
     url = "${patchBase}/radiance-2.13.0-glimmer-rotkv.patch";
     hash = "sha256-HV9T4AXV3MAkjoujZgsIysC/39AFnjEZ7hkM4TZRsoQ=";
   };
+  pr1561 = fetchurl {
+    url = "${patchBase}/radiance-wave3/00a-pr-1561-autochunk-checkpoint-inside.patch";
+    hash = "sha256-o30SYQuA0NheXNmTeUjurHjtLKK07EKsSLePELRM9j4=";
+  };
+  pr1685 = fetchurl {
+    url = "${patchBase}/radiance-wave3/00b-pr-1685-dsa-score8-prefill.patch";
+    hash = "sha256-oQbsHgxgYLIC+A58fWsNnEw+95+8CkGQyTLo/P9xG5U=";
+  };
   wave3Full = fetchurl {
     url = "${patchBase}/radiance-wave3/radiance-2.13.0-wave3-full.patch";
-    hash = "sha256-Ex7Kx8LR756f49pNnGpAHXDCfqjPKMLpep7aPpzngmc=";
+    hash = "sha256-u8AZUI/ytd9rQAZ+lrb88gvueHn7hHI2/FUioy0ZXmc=";
   };
-  pr1561 = ./radiance-pr1561.patch;
-  pr1561V213Compat = ./radiance-pr1561-v213-compat.patch;
+  pixtralResize = fetchurl {
+    url = "${patchBase}/radiance-wave3/07-pr-1790-pixtral-resize.patch";
+    hash = "sha256-x07Xd6vksD9TtqC1JYWmf3ekgavtRY7KahO+yZ0jIAw=";
+  };
   wave4Delta = fetchurl {
     url = "${patchBase}/radiance-wave4/radiance-2.13.0-wave4-delta.patch";
-    hash = "sha256-3dr2VKb9qZsVqzaecZ6UPpIL627ApV63UfJYhs2jzQI=";
+    hash = "sha256-8TgsYWRvO0fltlWEcVoesVlB2A3wsjjrAlPc993M2cA=";
+  };
+  wave5Delta = fetchurl {
+    url = "${patchBase}/radiance-wave5/radiance-2.13.0-wave5-delta.patch";
+    hash = "sha256-we+yfG3yWpHR7ZYDwleuFI4l3B3Zcfm2IB8MxJnM8gA=";
   };
 
   clr = rocmPackages.clr;
@@ -65,27 +79,12 @@ let
       glimmerTurbo
       glimmerRotkv
       pr1561
-      pr1561V213Compat
+      pr1685
       wave3Full
+      pixtralResize
       wave4Delta
+      wave5Delta
     ];
-
-    # wave3-full has one known reject in tests/mistrallarge5_moe_test.cpp (a test-only hunk
-    # against an upstream test that has since moved on). Tests are off, so tolerate exactly
-    # that reject and nothing else.
-    patchPhase = ''
-      runHook prePatch
-      for patchFile in $patches; do
-        if ! patch -p1 --no-backup-if-mismatch < "$patchFile"; then
-          if [ "$patchFile" = "${wave3Full}" ] && [ -s tests/mistrallarge5_moe_test.cpp.rej ]; then
-            rm tests/mistrallarge5_moe_test.cpp.rej
-          else
-            exit 1
-          fi
-        fi
-      done
-      runHook postPatch
-    '';
 
     nativeBuildInputs = [
       ccache
