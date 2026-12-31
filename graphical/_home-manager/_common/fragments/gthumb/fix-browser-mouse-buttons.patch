@@ -1,0 +1,41 @@
+diff --git a/src/MainWindow.vala b/src/MainWindow.vala
+index ae2d4ba91..aeedd65a2 100644
+--- a/src/MainWindow.vala
++++ b/src/MainWindow.vala
+@@ -1368,17 +1368,17 @@ public class Gth.MainWindow : Gth.Window {
+ 		click_events.button = _GDK_BUTTON_BACKWARD;
+ 		click_events.pressed.connect ((n_press, x, y) => {
+ 			switch (current_page) {
+ 			case Page.BROWSER:
+ 				browser.load_previous ();
+ 				break;
+ 
+ 			case Page.VIEWER:
+-				browser.view_previous_file ();
++				set_page.begin (Page.BROWSER);
+ 				break;
+ 
+ 			default:
+ 				edge_reached ();
+ 				break;
+ 			}
+ 		});
+ 		child.add_controller (click_events);
+@@ -1387,17 +1387,16 @@ public class Gth.MainWindow : Gth.Window {
+ 		click_events.button = _GDK_BUTTON_FORWARD;
+ 		click_events.pressed.connect ((n_press, x, y) => {
+ 			switch (current_page) {
+ 			case Page.BROWSER:
+ 				browser.load_next ();
+ 				break;
+ 
+ 			case Page.VIEWER:
+-				browser.view_next_file ();
+ 				break;
+ 
+ 			default:
+ 				edge_reached ();
+ 				break;
+ 			}
+ 		});
+ 		child.add_controller (click_events);
