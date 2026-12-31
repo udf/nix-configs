@@ -46,7 +46,6 @@
     bottles
     gparted-full
     czkawka-full
-    dragon-drop
 
     # graphical editors
     gimp-with-plugins
