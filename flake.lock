@@ -597,11 +597,11 @@
     },
     "nixpkgs_4": {
       "locked": {
-        "lastModified": 1797538450,
-        "narHash": "sha256-L+QR2/Mrnz3s/osFfYnHwhWvRuLm4gRwi0CdcWtnN8Y=",
+        "lastModified": 1798627441,
+        "narHash": "sha256-uL+VwtefSFGHFkQv2/jqwzHQB7WsnK2KZAVAA5dggV8=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "d33083e70a19ddc785e800fe616d5458c4651efb",
+        "rev": "02a9f7a576edafdffba565cbfd9fabf5996e88f6",
         "type": "github"
       },
       "original": {
@@ -642,7 +642,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-lyHM6jhzIqbE/OJ2XqrsErjWp8PwvtKBv38/5skCBgs=",
+        "narHash": "sha256-IQw+De7WuOF1Z/CKEzadduoztz44APQ6QzsdFc1cIJ0=",
         "path": "./graphical/ozen",
         "type": "path"
       },
@@ -657,7 +657,7 @@
       },
       "locked": {
         "lastModified": 1,
-        "narHash": "sha256-BCW/huDxk94/dUu1E1kndUyj8Qhswfq4Iq92RcNg2ho=",
+        "narHash": "sha256-aCM/q6t+9NBoaEdhsCFdFjRZsbipdaDCTkWuNrrsLh8=",
         "path": "./headless/phanes",
         "type": "path"
       },
