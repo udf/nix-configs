@@ -73,7 +73,7 @@ models:
     host-pool-mib: 15360
 
   nemochonk-95b:
-    model: /models/breadchonk-v4-37g-downboost-mtp.rad
+    model: /models/breadchonk-v5-37g-downboost-mtp.rad
     tp: 1
     placement: expert_tiered
     copyless-residents: true
@@ -106,12 +106,11 @@ models:
     checkpoint-inside: auto
     checkpoint-dtype: bf16
     checkpoint-slots: 64
-    thinking-token-budget: 6144
     temp: 1.0
     top-p: 1.0
     min-p: 0.005
-    reasoning-effort: low
-    reasoning-effort-map: medium=low,minimal=low,xhigh=max
+    reasoning-effort: high
+    reasoning-effort-map: medium=high,minimal=low,xhigh=max
     plugin-options:
       mistrallarge5:
         drafter: mtp
