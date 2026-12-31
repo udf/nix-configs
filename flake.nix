@@ -116,8 +116,16 @@
         }
       ) { } nixosConfigurations;
 
-      # for use with `nix-eval-jobs --workers 8 --flake '.#allChecks'`
-      allChecks = lib.mapAttrs (_: cfg: cfg.config.system.build.toplevel) nixosConfigurations;
+      hostChecks =
+        predicate:
+        lib.mapAttrs (_: cfg: cfg.config.system.build.toplevel) (
+          lib.filterAttrs (hostName: _: predicate hostFlakePaths.${hostName}) nixosConfigurations
+        );
+
+      # for use with `nix-eval-jobs --workers 8 --flake '.#allHosts'` or `nix-fast-build --flake '.#allHosts'`
+      allHosts = hostChecks (_: true);
+      allGraphical = hostChecks (dir: lib.hasPrefix "graphical/" dir);
+      allHeadless = hostChecks (dir: lib.hasPrefix "headless/" dir);
 
       devShells = forSystems [ "x86_64-linux" ] (
         pkgs:
