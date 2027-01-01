@@ -34,6 +34,7 @@
     sops
     nvme-cli
     gh
+    fd
 
     # tui
     nvtop
