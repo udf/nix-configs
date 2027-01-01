@@ -17,10 +17,13 @@ defaults:
   preload: false
   ttl: 5m
   park: unload
+  prefix-cache-ttl: 1800
+  prefix-cache-ttl-stop: true
 
 groups:
   card0:
-    exclusive: [qwen4-iq4r-256k, qwen4-iq4r-256k-nrf, nemochonk-95b]
+    exclusive:
+      [qwen4-iq4r-256k, qwen4-iq4r-256k-nrf, nemochonk-95b-v4, nemochonk-95b-v5]
 
 x-qwen4-base: &qwen4-base
   tp: 1
@@ -48,7 +51,7 @@ x-qwen4-base: &qwen4-base
     high: { min-tokens: 0, max-tokens: 8192 }
     xhigh: { min-tokens: 0, max-tokens: 16384 }
   state-cache-dtype: f32
-  vision-tower-placement: ram
+  vision-tower-placement: disk
   temp: 0.2
   top-p: 0.95
   top-k: 20
@@ -57,6 +60,43 @@ x-qwen4-base: &qwen4-base
   chat-template-kwargs:
     preserve_reasoning: false
     preserve_thinking: false
+
+x-nemochonk-95b-base: &nemochonk-95b-base
+  tp: 1
+  placement: expert_tiered
+  copyless-residents: false
+  host-pool-mib: 21504
+  kv-cache-dtype: i6r
+  state-cache-dtype: f32
+  embedding-placement: ram
+  vision-tower-placement: disk
+  ngram-placement: disk
+  mm-max-patches: 4096
+  num-speculative-tokens: 3
+  draft-window: fixed
+  draft-coupling: on
+  draft-verify: traversal
+  draft-depth: adaptive
+  draft-depth-max: 3
+  draft-depth-min: 1
+  draft-depth-stop: 0.45
+  draft-depth-load: on
+  draft-suffix: on
+  draft-suffix-max: 5
+  draft-hybrid: off
+  max-model-len: 524288
+  max-num-seqs: 1
+  prefix-resume: nearest
+  prefix-cache-mib: 4096
+  checkpoint-inside: auto
+  checkpoint-dtype: bf16
+  checkpoint-slots: 64
+  temp: 1.0
+  top-p: 1.0
+  min-p: 0.005
+  plugin-options:
+    mistrallarge5:
+      drafter: mtp
 
 models:
   qwen4-iq4r-256k:
@@ -72,45 +112,17 @@ models:
     max-model-len: 262144
     host-pool-mib: 15360
 
-  nemochonk-95b:
+  nemochonk-95b-v4:
+    <<: *nemochonk-95b-base
+    model: /models/breadchonk-v4-37g-downboost-mtp.rad
+    prefix-cache-save: /state/prefix-cache-nemochonk-95b-v4.save
+    thinking-token-budget: 6144
+    reasoning-effort: low
+    reasoning-effort-map: medium=low,minimal=low,xhigh=max
+
+  nemochonk-95b-v5:
+    <<: *nemochonk-95b-base
     model: /models/breadchonk-v5-37g-downboost-mtp.rad
-    tp: 1
-    placement: expert_tiered
-    copyless-residents: true
-    host-pool-mib: 21504
-    kv-cache-dtype: i6r
-    state-cache-dtype: f32
-    embedding-placement: ram
-    vision-tower-placement: disk
-    ngram-placement: disk
-    mm-max-patches: 4096
-    num-speculative-tokens: 3
-    draft-window: fixed
-    draft-coupling: on
-    draft-verify: traversal
-    draft-depth: adaptive
-    draft-depth-max: 3
-    draft-depth-min: 1
-    draft-depth-stop: 0.45
-    draft-depth-load: on
-    draft-suffix: on
-    draft-suffix-max: 5
-    draft-hybrid: off
-    max-model-len: 524288
-    max-num-seqs: 1
-    # Leave this unset so PR #1561 can select the prefill chunk automatically.
-    # max-num-batched-tokens: 2048
-    prefix-resume: nearest
-    prefix-cache-mib: 4096
-    prefix-cache-save: /state/prefix-cache-nemochonk-95b.save
-    checkpoint-inside: auto
-    checkpoint-dtype: bf16
-    checkpoint-slots: 64
-    temp: 1.0
-    top-p: 1.0
-    min-p: 0.005
+    prefix-cache-save: /state/prefix-cache-nemochonk-95b-v5.save
     reasoning-effort: high
     reasoning-effort-map: medium=high,minimal=low,xhigh=max
-    plugin-options:
-      mistrallarge5:
-        drafter: mtp
