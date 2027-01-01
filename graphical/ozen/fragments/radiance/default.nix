@@ -81,6 +81,11 @@ in
         config.sops.secrets."radiance-env".path
       ];
 
+      environment = {
+        GLIMMER_RAD_TREE = "1";
+        GLIMMER_RAD_CHAIN = "1";
+      };
+
       cmd = [
         "--config"
         "/etc/radiance/radiance.yaml"

@@ -23,7 +23,13 @@ defaults:
 groups:
   card0:
     exclusive:
-      [qwen4-iq4r-256k, qwen4-iq4r-256k-nrf, nemochonk-95b-v4, nemochonk-95b-v5]
+      [
+        qwen4-iq4r-256k,
+        qwen4-iq4r-256k-nrf,
+        nemochonk-95b-v4,
+        nemochonk-95b-v5,
+        glimmer-1.5-30b,
+      ]
 
 x-qwen4-base: &qwen4-base
   tp: 1
@@ -126,3 +132,21 @@ models:
     prefix-cache-save: /state/prefix-cache-nemochonk-95b-v5.save
     reasoning-effort: high
     reasoning-effort-map: medium=high,minimal=low,xhigh=max
+
+  glimmer-1.5-30b:
+    model: /models/glimmer-1.5-coder393-iq4r-s-v4-calib-i8head.rad
+    tp: 1
+    kv-cache-dtype: i6r
+    max-model-len: 623984
+    max-num-seqs: 2
+    num-speculative-tokens: 15
+    max-num-batched-tokens: 64
+    embedding-placement: ram
+    mm-max-patches: 0
+    prefix-cache-mib: 4096
+    prefix-cache-save: /state/prefix-cache-glimmer-1.5-30b.save
+    reasoning-effort: medium
+    temp: 1.0
+    top-p: 0.95
+    top-k: 64
+    min-p: 0.0
