@@ -139,7 +139,7 @@ def is_supported(path: Path, supported_extensions: set[str] | None) -> bool:
   suffix = path.suffix.lower().lstrip('.')
   if suffix in supported_extensions:
     return True
-  logger.info('skipping unsupported "%s" file: "%s"', path.suffix, path)
+  logger.info('Skipping unsupported "%s" file: "%s"', path.suffix, path)
   return False
 
 
@@ -191,8 +191,8 @@ async def generate_spectrogram_task(
   target_iter: CountingIterator[SourceDestPathPair],
 ) -> Path | None:
   output_path = path.dest / f'{path.src.name}.png'
-  path.dest.mkdir(parents=True, exist_ok=True)
   try:
+    path.dest.mkdir(parents=True, exist_ok=True)
     return await generate_spectrogram(path.src, output_path)
   except Exception:
     logger.exception('Error generating spectrogram for %s', path.src)
