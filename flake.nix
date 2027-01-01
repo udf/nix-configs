@@ -141,6 +141,8 @@
               python-mpd2
               systemd-python
               telethon
+              aiostream
+              rich
               (pkgs.callPackage ./headless/_common/packages/nicotine-plus-gtk3.nix {
                 inherit unstablePkgs;
                 config = {

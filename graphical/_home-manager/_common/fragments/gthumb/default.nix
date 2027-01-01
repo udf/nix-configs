@@ -5,6 +5,6 @@ let
   });
 in
 {
-  home.packages = [ gthumbPkg ];
+  namedPackages.gthumb = gthumbPkg;
   xdg.mimeApps.defaultApplicationPackages = [ gthumbPkg ];
 }
