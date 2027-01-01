@@ -76,6 +76,8 @@ in
       };
     };
 
+    systemd.services.fail2ban.after = [ "systemd-journal-flush.service" ];
+
     environment.etc."fail2ban/action.d/endlessh.conf".source =
       let
         dport = toString cfg.sshdPort;
