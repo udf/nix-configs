@@ -1,4 +1,8 @@
-{ ... }: {
+{ inputs, ... }: {
+  custom.devShell.pythonPackageFns = [
+    (ps: [ (ps.callPackage inputs.snirid.lib.snirid { }) ])
+  ];
+
   services.snirid = {
     enable = true;
     pluginDirs = [

@@ -1,5 +1,7 @@
 { pkgs, ... }:
 {
+  custom.devShell.pythonPackageFns = [ (ps: [ ps.boltons ]) ];
+
   namedPackages.setty = pkgs.writers.writePython3Bin "setty" {
     libraries = [ pkgs.python3Packages.boltons ];
     flakeIgnore = [

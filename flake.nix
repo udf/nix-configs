@@ -130,27 +130,13 @@
       devShells = forSystems [ "x86_64-linux" ] (
         pkgs:
         let
-          unstablePkgs = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
-          pythonPkg = pkgs.python3.withPackages (
-            ps: with ps; [
-              (ps.callPackage inputs.riko.inputs.snirid.lib.snirid { })
-              boltons
-              dbus-fast
-              ffmpeg-python
-              pyasn
-              python-mpd2
-              systemd-python
-              telethon
-              aiostream
-              rich
-              (pkgs.callPackage ./headless/_common/packages/nicotine-plus-gtk3.nix {
-                inherit unstablePkgs;
-                config = {
-                  custom.pinnedVersions.programs.nicotine-plus = unstablePkgs.nicotine-plus.version;
-                };
-              })
-            ]
+          hostPackageFns = lib.concatMap (cfg: cfg.config.custom.devShell.packageFns) (
+            lib.attrValues nixosConfigurations
           );
+          hostPythonPackageFns = lib.concatMap (cfg: cfg.config.custom.devShell.pythonPackageFns) (
+            lib.attrValues nixosConfigurations
+          );
+          pythonPkg = pkgs.python3.withPackages (ps: lib.concatMap (fn: fn ps) hostPythonPackageFns);
         in
         {
           default = pkgs.mkShell {
@@ -158,7 +144,7 @@
               export NIX_PYTHON_PATH="${lib.getExe pythonPkg}"
             '';
 
-            packages = [ pythonPkg ];
+            packages = [ pythonPkg ] ++ lib.concatMap (fn: fn pkgs) hostPackageFns;
           };
         }
       );

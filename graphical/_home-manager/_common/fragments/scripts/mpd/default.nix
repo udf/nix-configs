@@ -33,6 +33,8 @@ let
   );
 in
 {
+  custom.devShell.pythonPackageFns = [ (ps: [ ps.python-mpd2 ]) ];
+
   namedPackages = lib.listToAttrs (
     map (file: ({
       name = lib.removeSuffix ".py" (toString file);

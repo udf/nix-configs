@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   customUtils,
   hostName,
@@ -16,6 +17,11 @@ in
     (inputs.self + /graphical/_common/home-fragments)
     (inputs.self + /graphical/${hostName}/home-fragments)
   ];
+
+  custom.devShell = {
+    packageFns = config.home-manager.owner.custom.devShell.packageFns;
+    pythonPackageFns = config.home-manager.owner.custom.devShell.pythonPackageFns;
+  };
 
   # https://github.com/nix-community/home-manager/issues/10203
   systemd.services."home-manager-sam".environment.GIO_USE_VFS = "local";

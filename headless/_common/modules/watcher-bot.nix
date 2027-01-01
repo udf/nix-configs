@@ -34,6 +34,15 @@ in
   };
 
   config = mkIf cfg.enable {
+    custom.devShell.pythonPackageFns = [
+      (
+        ps: with ps; [
+          systemd-python
+          telethon
+        ]
+      )
+    ];
+
     services.watcher-bot.defaultPlugins = [
       "systemd"
       "status"

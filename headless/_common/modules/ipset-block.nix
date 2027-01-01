@@ -241,6 +241,8 @@ in
   };
 
   config = mkIf cfg.enable {
+    custom.devShell.pythonPackageFns = [ (ps: [ ps.pyasn ]) ];
+
     users.users."${cfg.user}" = {
       isSystemUser = true;
       group = cfg.group;

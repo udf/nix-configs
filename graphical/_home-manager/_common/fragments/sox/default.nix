@@ -28,6 +28,15 @@ let
     };
 in
 {
+  custom.devShell.pythonPackageFns = [
+    (
+      ps: with ps; [
+        aiostream
+        rich
+      ]
+    )
+  ];
+
   xdg.desktopEntries.sox-spectrogram = {
     name = "View Sox Spectrograms";
     exec = "${lib.getExe config.namedPackages.sox-spectrogram} \"--viewer=dbus-run-session ${lib.getExe config.namedPackages.gthumb}\" %F";

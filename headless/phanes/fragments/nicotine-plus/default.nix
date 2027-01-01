@@ -17,6 +17,22 @@ let
   xpraPkg = unstablePkgs.xpra;
 in
 {
+  custom.devShell.pythonPackageFns = [
+    (
+      ps:
+      let
+        unstablePkgs = import inputs.nixpkgs-unstable { system = ps.stdenv.hostPlatform.system; };
+      in
+      [
+        (ps.callPackage ../../../_common/packages/nicotine-plus-gtk3.nix {
+          inherit unstablePkgs;
+          config = config;
+          python3Packages = ps;
+        })
+      ]
+    )
+  ];
+
   systemd.services.xpra-nicotine = {
     description = "Xpra for nicotine";
     after = [

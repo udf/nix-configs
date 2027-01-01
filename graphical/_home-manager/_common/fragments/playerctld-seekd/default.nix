@@ -11,6 +11,8 @@ let
   );
 in
 {
+  custom.devShell.pythonPackageFns = [ (ps: [ ps.dbus-fast ]) ];
+
   systemd.user.services.playerctld-seekd = {
     Unit = {
       Description = "Batched playerctld seek daemon";
