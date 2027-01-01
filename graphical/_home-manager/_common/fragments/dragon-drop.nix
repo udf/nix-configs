@@ -18,7 +18,13 @@ in
     name = "Dragon Drop (X11)";
     exec = "${lib.getExe dragonDropX11} %F";
     mimeType = [
-      "all/allfiles"
+      "application/octet-stream"
+      "text/plain"
+      "text/*"
+      "image/*"
+      "audio/*"
+      "video/*"
+      "application/*"
       "inode/directory"
     ];
   };
