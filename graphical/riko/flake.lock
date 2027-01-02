@@ -68,11 +68,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798415056,
-        "narHash": "sha256-IcFRX27mcs8nFH8cPDRTa08Mwe6FfrFPm5nhIYHn0MY=",
+        "lastModified": 1798849957,
+        "narHash": "sha256-aATwlgI/PyvaxNz9UBjiXNCBdN1fdhr8vQQuSONyJmI=",
         "owner": "udf",
         "repo": "niri",
-        "rev": "20cbb608621cfa7b1c0329e5996ce1e531c20316",
+        "rev": "b2b5cc61cc3405fee8ff6bf9725af8135fb4b29f",
         "type": "github"
       },
       "original": {
