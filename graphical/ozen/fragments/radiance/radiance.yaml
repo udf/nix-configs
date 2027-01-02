@@ -43,7 +43,7 @@ x-qwen4-base: &qwen4-base
   draft-hybrid: on
   draft-window: adaptive
   embedding-placement: ram
-  expert-stats: /state/expert_stats.json
+  expert-stats: /state/expert_stats-qwen4.json
   kv-cache-dtype: i8
   ngram-placement: disk
   num-speculative-tokens: 7
@@ -79,6 +79,7 @@ x-nemochonk-95b-base: &nemochonk-95b-base
   ngram-placement: disk
   mm-max-patches: 4096
   num-speculative-tokens: 3
+  expert-stats: /state/expert_stats-nemochonk-95b.json
   draft-window: fixed
   draft-coupling: on
   draft-verify: traversal
@@ -145,6 +146,9 @@ models:
     mm-max-patches: 0
     prefix-cache-mib: 4096
     prefix-cache-save: /state/prefix-cache-glimmer-1.5-30b.save
+    checkpoint-slots: 128
+    checkpoint-dtype: bf16
+    checkpoint-inside: auto
     reasoning-effort: medium
     temp: 1.0
     top-p: 0.95
